@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Heritage">
+  <circle cx="60" cy="60" r="58" fill="#fdf3e3"/>
+  <path d="M18 104h84v10H18z" fill="#ed8936"/>
+  <path d="M24 60h72v44H24z" fill="#f7fafc" stroke="#e2c9a0" stroke-width="2"/>
+  <path d="M60 14c14 14 22 26 22 36H38c0-10 8-22 22-36z" fill="#f7fafc" stroke="#e2c9a0" stroke-width="2"/>
+  <circle cx="60" cy="42" r="5" fill="#ecc94b"/>
+  <path d="M52 104V80a8 8 0 0 1 16 0v24z" fill="#1a365d"/>
+  <path d="M34 96V76a5 5 0 0 1 10 0v20zM76 96V76a5 5 0 0 1 10 0v20z" fill="#2b6cb0"/>
+  <path d="M14 66h8v38h-8zM98 66h8v38h-8z" fill="#f7fafc" stroke="#e2c9a0" stroke-width="2"/>
+  <path d="M18 52c4 5 6 9 6 14h-12c0-5 2-9 6-14zM102 52c4 5 6 9 6 14h-12c0-5 2-9 6-14z" fill="#ed8936"/>
+</svg>

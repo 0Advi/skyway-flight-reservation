@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Flights - SkyWay Admin{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h3 class="mb-0"><i class="fas fa-plane me-2"></i>Manage Flights</h3>
+                <a href="{{ url_for('admin_new_flight') }}" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add New Flight
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="flightsTable">
+                        <thead>
+                            <tr>
+                                <th>Flight #</th>
+                                <th>Airline</th>
+                                <th>From → To</th>
+                                <th>Departure</th>
+                                <th>Arrival</th>
+                                <th>Price</th>
+                                <th>Capacity</th>
+                                <th>Available</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for flight in flights %}
+                            <tr>
+                                <td>{{ flight.flight_number }}</td>
+                                <td>{{ flight.airline.name }}</td>
+                                <td>{{ flight.origin_airport.code }} → {{ flight.destination_airport.code }}</td>
+                                <td>{{ flight.departure_time.strftime('%b %d, %H:%M') }}</td>
+                                <td>{{ flight.arrival_time.strftime('%b %d, %H:%M') }}</td>
+                                <td>${{ '%.2f'|format(flight.price) }}</td>
+                                <td>{{ flight.capacity }}</td>
+                                <td>
+                                    <span class="badge {% if flight.available_seats > 10 %}bg-success{% elif flight.available_seats > 0 %}bg-warning{% else %}bg-danger{% endif %}">
+                                        {{ flight.available_seats }} / {{ flight.capacity }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{{ url_for('admin_edit_flight', flight_id=flight.id) }}" class="btn btn-outline-primary">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <button class="btn btn-outline-danger" onclick="deleteFlight({{ flight.id }})">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+<script>
+    function deleteFlight(flightId) {
+        if (confirm('Are you sure you want to delete this flight? This action cannot be undone.')) {
+            fetch(`/admin/flight/${flightId}/delete`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Remove the flight row from the table
+                    document.querySelector(`tr[data-id="${flightId}"]`).remove();
+                    // Or reload the page
+                    window.location.reload();
+                } else {
+                    alert('Error: ' + data.message || 'Failed to delete flight');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while deleting the flight');
+            });
+        }
+    }
+</script>
+{% endblock %}

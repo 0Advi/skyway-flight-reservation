@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Mountains">
+  <circle cx="60" cy="60" r="58" fill="#e8eef6"/>
+  <circle cx="34" cy="34" r="12" fill="#ecc94b"/>
+  <path d="M2 96 44 34l26 38 12-16 34 40z" fill="#2b6cb0"/>
+  <path d="M30 96 74 32l44 64z" fill="#1a365d"/>
+  <path d="M74 32 60 52c6 4 12 4 18 0l6 8 8-10z" fill="#f7fafc"/>
+  <path d="M44 34 32 52c5 4 11 4 16 0l6 6 6-6z" fill="#f7fafc"/>
+  <path d="M0 96h120v24H0z" fill="#48bb78"/>
+</svg>

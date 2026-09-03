@@ -1,0 +1,81 @@
+from flask_wtf import FlaskForm
+from wtforms import StringField, PasswordField, SubmitField, SelectField, DateField, DecimalField, IntegerField, DateTimeField, TextAreaField
+from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
+from datetime import datetime
+from models import User
+
+class LoginForm(FlaskForm):
+    username = StringField('Username', validators=[DataRequired()])
+    password = PasswordField('Password', validators=[DataRequired()])
+    submit = SubmitField('Login')
+
+class RegisterForm(FlaskForm):
+    username = StringField('Username', validators=[DataRequired(), Length(min=3, max=64)])
+    email = StringField('Email', validators=[DataRequired(), Email()])
+    password = PasswordField('Password', validators=[DataRequired(), Length(min=6)])
+    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    first_name = StringField('First Name', validators=[Length(max=50)])
+    last_name = StringField('Last Name', validators=[Length(max=50)])
+    phone_number = StringField('Phone Number', validators=[Length(max=20)])
+    address = StringField('Address', validators=[Length(max=200)])
+    submit = SubmitField('Register')
+    
+    def validate_username(self, username):
+        user = User.query.filter_by(username=username.data).first()
+        if user:
+            raise ValidationError('Username already exists. Please choose a different one.')
+    
+    def validate_email(self, email):
+        user = User.query.filter_by(email=email.data).first()
+        if user:
+            raise ValidationError('Email already registered. Please use a different one.')
+
+class FlightSearchForm(FlaskForm):
+    origin = SelectField('Origin', validators=[DataRequired()])
+    destination = SelectField('Destination', validators=[DataRequired()])
+    departure_date = DateField('Departure Date', validators=[DataRequired()], format='%Y-%m-%d')
+    submit = SubmitField('Search Flights')
+    
+    def validate_departure_date(self, departure_date):
+        if departure_date.data < datetime.now().date():
+            raise ValidationError('Departure date cannot be in the past.')
+
+class BookingForm(FlaskForm):
+    passenger_name = StringField('Full Name', validators=[DataRequired(), Length(max=100)])
+    passenger_email = StringField('Email', validators=[DataRequired(), Email()])
+    passenger_phone = StringField('Phone Number', validators=[DataRequired(), Length(min=10, max=20)])
+    submit = SubmitField('Confirm Booking')
+
+class FlightForm(FlaskForm):
+    flight_number = StringField('Flight Number', validators=[DataRequired(), Length(max=10)])
+    airline = SelectField('Airline', validators=[DataRequired()])
+    origin = SelectField('Origin Airport', validators=[DataRequired()])
+    destination = SelectField('Destination Airport', validators=[DataRequired()])
+    departure_time = DateTimeField('Departure Time', validators=[DataRequired()], format='%Y-%m-%d %H:%M')
+    arrival_time = DateTimeField('Arrival Time', validators=[DataRequired()], format='%Y-%m-%d %H:%M')
+    price = DecimalField('Price', validators=[DataRequired()])
+    capacity = IntegerField('Capacity', validators=[DataRequired()])
+    available_seats = IntegerField('Available Seats', validators=[DataRequired()])
+    submit = SubmitField('Submit')
+    
+    def validate_arrival_time(self, arrival_time):
+        if arrival_time.data <= self.departure_time.data:
+            raise ValidationError('Arrival time must be after departure time.')
+            
+    def validate_destination(self, destination):
+        if self.origin.data == destination.data:
+            raise ValidationError('Origin and destination cannot be the same.')
+
+class SQLQueryForm(FlaskForm):
+    sql_query = TextAreaField('SQL Query', validators=[DataRequired()])
+    submit = SubmitField('Execute Query')
+
+class ProfileForm(FlaskForm):
+    first_name = StringField('First Name', validators=[Length(max=50)])
+    last_name = StringField('Last Name', validators=[Length(max=50)])
+    phone_number = StringField('Phone Number', validators=[Length(max=20)])
+    address = StringField('Address', validators=[Length(max=200)])
+    current_password = PasswordField('Current Password')
+    new_password = PasswordField('New Password', validators=[Length(min=6, max=64)])
+    confirm_new_password = PasswordField('Confirm New Password', validators=[EqualTo('new_password')])
+    submit = SubmitField('Update Profile')

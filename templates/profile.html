@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - SkyWay{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-user-circle me-2"></i>My Profile</h4>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-4">
+                        {% if current_user.profile_picture %}
+                        <img src="{{ current_user.profile_picture }}" alt="{{ current_user.username }}" class="img-fluid rounded-circle mb-3" style="max-width: 150px;">
+                        {% else %}
+                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 150px; height: 150px;">
+                            <i class="fas fa-user fa-5x text-primary"></i>
+                        </div>
+                        {% endif %}
+                        <h5>{{ current_user.get_full_name() }}</h5>
+                        <p class="text-muted">Member since {{ current_user.date_registered.strftime('%B %d, %Y') }}</p>
+                    </div>
+                    
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-start">
+                            <div>
+                                <i class="fas fa-envelope me-2 text-primary"></i> Email
+                            </div>
+                            <div>
+                                {{ current_user.email }}
+                                {% if current_user.email_verified %}
+                                <span class="badge bg-success ms-2"><i class="fas fa-check"></i> Verified</span>
+                                {% else %}
+                                <span class="badge bg-warning ms-2">Not Verified</span>
+                                {% endif %}
+                            </div>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-start">
+                            <div>
+                                <i class="fas fa-phone me-2 text-primary"></i> Phone
+                            </div>
+                            <div>{{ current_user.phone_number or 'Not provided' }}</div>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-start">
+                            <div>
+                                <i class="fas fa-map-marker-alt me-2 text-primary"></i> Address
+                            </div>
+                            <div>{{ current_user.address or 'Not provided' }}</div>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card-footer">
+                    <a href="{{ url_for('edit_profile') }}" class="btn btn-primary w-100">
+                        <i class="fas fa-edit me-2"></i>Edit Profile
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-plane me-2"></i>My Recent Bookings</h4>
+                </div>
+                <div class="card-body">
+                    {% if bookings %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Booking Ref</th>
+                                    <th>Flight</th>
+                                    <th>Date</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for booking in bookings %}
+                                <tr>
+                                    <td>{{ booking.booking_reference }}</td>
+                                    <td>
+                                        {{ booking.flight.flight_number }}<br>
+                                        <small class="text-muted">{{ booking.flight.origin_airport.code }} → {{ booking.flight.destination_airport.code }}</small>
+                                    </td>
+                                    <td>{{ booking.flight.departure_time.strftime('%d-%b-%Y') }}<br>
+                                        <small class="text-muted">{{ booking.flight.departure_time.strftime('%I:%M %p') }}</small>
+                                    </td>
+                                    <td>
+                                        {% if booking.status == 'confirmed' %}
+                                        <span class="badge bg-success">Confirmed</span>
+                                        {% elif booking.status == 'cancelled' %}
+                                        <span class="badge bg-danger">Cancelled</span>
+                                        {% else %}
+                                        <span class="badge bg-info">{{ booking.status|capitalize }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if booking.status == 'confirmed' %}
+                                        <button class="btn btn-sm btn-danger cancel-booking" data-booking-id="{{ booking.id }}">
+                                            <i class="fas fa-times"></i> Cancel
+                                        </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-ticket-alt fa-4x text-muted mb-3"></i>
+                        <h5>No bookings yet</h5>
+                        <p class="text-muted">You haven't made any flight reservations yet.</p>
+                        <a href="{{ url_for('search') }}" class="btn btn-primary">
+                            <i class="fas fa-search me-2"></i>Search Flights
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle cancel booking button clicks
+    const cancelButtons = document.querySelectorAll('.cancel-booking');
+    cancelButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const bookingId = this.dataset.bookingId;
+            if (confirm('Are you sure you want to cancel this booking? This action cannot be undone.')) {
+                fetch(`/booking/${bookingId}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        window.location.reload();
+                    } else {
+                        alert('Failed to cancel booking: ' + (data.message || 'Unknown error'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred. Please try again.');
+                });
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

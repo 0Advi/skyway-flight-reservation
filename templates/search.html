@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}Search Flights - SkyWay{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card shadow-sm mb-4 bg-white-content">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0"><i class="fas fa-search text-accent2 me-2"></i>Search Flights</h3>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('search') }}" id="search-form">
+                    {{ form.hidden_tag() }}
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label for="{{ form.origin.id }}" class="form-label text-primary">From</label>
+                            {{ form.origin(class="form-select bg-dark text-white" + (" is-invalid" if form.origin.errors else "")) }}
+                            {% for error in form.origin.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-5">
+                            <label for="{{ form.destination.id }}" class="form-label text-primary">To</label>
+                            {{ form.destination(class="form-select bg-dark text-white" + (" is-invalid" if form.destination.errors else "")) }}
+                            {% for error in form.destination.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-2">
+                            <label for="{{ form.departure_date.id }}" class="form-label text-primary">Departure Date</label>
+                            {{ form.departure_date(class="form-control bg-dark text-white" + (" is-invalid" if form.departure_date.errors else ""), type="date") }}
+                            {% for error in form.departure_date.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12 text-center mt-4">
+                            {{ form.submit(class="btn btn-accent px-5") }}
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="search-results" class="mt-4 d-none">
+            <h3 class="mb-3 text-primary">Available Flights</h3>
+            <div class="card bg-white-content">
+                <div class="card-header bg-primary text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span id="origin-city" class="fw-bold"></span> 
+                            <i class="fas fa-arrow-right text-accent2 mx-2"></i> 
+                            <span id="destination-city" class="fw-bold"></span>
+                        </div>
+                        <div>
+                            <span id="departure-date" class="text-white-50"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="flights-container" class="list-group list-group-flush">
+                        <!-- Flight results will be loaded here -->
+                    </div>
+                </div>
+            </div>
+            <div id="no-flights" class="alert alert-warning mt-3 d-none border-accent" style="border-left: 4px solid var(--sky-accent);">
+                <i class="fas fa-exclamation-circle text-accent me-2"></i> No flights found for the selected route and date. Please try different search criteria.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+<script>
+    // Set minimum date to today for departure date
+    document.addEventListener('DOMContentLoaded', function() {
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('departure_date').min = today;
+    });
+</script>
+{% endblock %}

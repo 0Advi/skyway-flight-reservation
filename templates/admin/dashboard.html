@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - SkyWay{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h3 class="mb-0"><i class="fas fa-tachometer-alt me-2"></i>Admin Dashboard</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-dark">Welcome, {{ current_user.username }}! You have admin privileges.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('admin_flights') }}" class="btn btn-primary">
+                        <i class="fas fa-plane me-1"></i> Manage Flights
+                    </a>
+                    <a href="{{ url_for('admin_bookings') }}" class="btn btn-primary">
+                        <i class="fas fa-ticket-alt me-1"></i> Manage Bookings
+                    </a>
+                    <a href="{{ url_for('admin_new_flight') }}" class="btn btn-success">
+                        <i class="fas fa-plus me-1"></i> Add New Flight
+                    </a>
+                    <a href="{{ url_for('admin_database_schema') }}" class="btn btn-info text-white">
+                        <i class="fas fa-database me-1"></i> Database Schema
+                    </a>
+                    <a href="{{ url_for('admin_sql_editor') }}" class="btn btn-danger">
+                        <i class="fas fa-code me-1"></i> SQL Editor
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Total Flights</h5>
+                        <p class="card-text display-4">{{ flight_count }}</p>
+                    </div>
+                    <div>
+                        <i class="fas fa-plane fa-3x opacity-50"></i>
+                    </div>
+                </div>
+                <a href="{{ url_for('admin_flights') }}" class="btn btn-light btn-sm mt-3">View Details</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Total Bookings</h5>
+                        <p class="card-text display-4">{{ booking_count }}</p>
+                    </div>
+                    <div>
+                        <i class="fas fa-ticket-alt fa-3x opacity-50"></i>
+                    </div>
+                </div>
+                <a href="{{ url_for('admin_bookings') }}" class="btn btn-light btn-sm mt-3">View Details</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Total Users</h5>
+                        <p class="card-text display-4">{{ user_count }}</p>
+                    </div>
+                    <div>
+                        <i class="fas fa-users fa-3x opacity-50"></i>
+                    </div>
+                </div>
+                <button class="btn btn-light btn-sm mt-3" disabled>View Details</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0 text-dark">Recent Bookings</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Passenger</th>
+                                <th>Flight</th>
+                                <th>From → To</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for booking in recent_bookings %}
+                            <tr>
+                                <td>{{ booking.booking_reference }}</td>
+                                <td>{{ booking.passenger_name }}</td>
+                                <td>{{ booking.flight.flight_number }}</td>
+                                <td>{{ booking.flight.origin_airport.code }} → {{ booking.flight.destination_airport.code }}</td>
+                                <td>{{ booking.flight.departure_time.strftime('%b %d, %Y') }}</td>
+                                <td>
+                                    <span class="badge {% if booking.status == 'confirmed' %}bg-success{% elif booking.status == 'cancelled' %}bg-danger{% else %}bg-warning{% endif %}">
+                                        {{ booking.status }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer text-end">
+                <a href="{{ url_for('admin_bookings') }}" class="btn btn-sm btn-outline-primary">View All Bookings</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,305 @@
+{% extends 'base.html' %}
+
+{% block title %}Database Schema - SkyWay Admin{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .schema-table {
+        border: 1px solid #0d6efd;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .schema-table-header {
+        background: linear-gradient(135deg, #0d6efd, #0a58ca);
+        color: white;
+        padding: 10px 15px;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+    }
+
+    .schema-table-body {
+        padding: 15px;
+    }
+
+    .field-type {
+        color: #6c757d;
+        font-size: 0.9rem;
+    }
+
+    .relationship-arrow {
+        color: #0d6efd;
+        font-weight: bold;
+    }
+
+    .schema-row {
+        border-bottom: 1px solid #dee2e6;
+        padding: 8px 0;
+    }
+
+    .schema-row:last-child {
+        border-bottom: none;
+    }
+
+    .relationship-table {
+        background-color: rgba(13, 110, 253, 0.05);
+        border-radius: 5px;
+        padding: 5px 10px;
+        margin-top: 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">
+                    <h3 class="mb-0"><i class="fas fa-database me-2"></i>Database Schema</h3>
+                </div>
+                <div class="card-body">
+                    <p>This page shows the structure of the database tables and their relationships.</p>
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+                        </a>
+                        <a href="{{ url_for('admin_sql_editor') }}" class="btn btn-danger">
+                            <i class="fas fa-code me-1"></i> SQL Query Editor
+                        </a>
+                        <a href="{{ url_for('admin_view_table_data', table_name='user') }}" class="btn btn-primary">
+                            <i class="fas fa-table me-1"></i> View User Data
+                        </a>
+                        <a href="{{ url_for('admin_view_table_data', table_name='flight') }}" class="btn btn-primary">
+                            <i class="fas fa-table me-1"></i> View Flight Data
+                        </a>
+                        <a href="{{ url_for('admin_view_table_data', table_name='airport') }}" class="btn btn-primary">
+                            <i class="fas fa-table me-1"></i> View Airport Data
+                        </a>
+                        <a href="{{ url_for('admin_view_table_data', table_name='airline') }}" class="btn btn-primary">
+                            <i class="fas fa-table me-1"></i> View Airline Data
+                        </a>
+                        <a href="{{ url_for('admin_view_table_data', table_name='booking') }}" class="btn btn-primary">
+                            <i class="fas fa-table me-1"></i> View Booking Data
+                        </a>
+                    </div>
+                    
+                    <div class="row">
+                        <!-- User Table -->
+                        <div class="col-md-6 mb-4">
+                            <div class="schema-table">
+                                <div class="schema-table-header">
+                                    <h5 class="mb-0"><i class="fas fa-users me-2"></i>User</h5>
+                                </div>
+                                <div class="schema-table-body">
+                                    <div class="schema-row">
+                                        <strong>id</strong> <span class="field-type">Integer (Primary Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>username</strong> <span class="field-type">String (64), Unique</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>email</strong> <span class="field-type">String (120), Unique</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>password_hash</strong> <span class="field-type">String (256)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>is_admin</strong> <span class="field-type">Boolean</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>date_registered</strong> <span class="field-type">DateTime</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>Relationships:</strong>
+                                        <div class="relationship-table">
+                                            <span class="relationship-arrow">→</span> Bookings <em>(One-to-Many)</em>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Airport Table -->
+                        <div class="col-md-6 mb-4">
+                            <div class="schema-table">
+                                <div class="schema-table-header">
+                                    <h5 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Airport</h5>
+                                </div>
+                                <div class="schema-table-body">
+                                    <div class="schema-row">
+                                        <strong>id</strong> <span class="field-type">Integer (Primary Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>code</strong> <span class="field-type">String (3), Unique</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>name</strong> <span class="field-type">String (100)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>city</strong> <span class="field-type">String (50)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>country</strong> <span class="field-type">String (50)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>Relationships:</strong>
+                                        <div class="relationship-table">
+                                            <span class="relationship-arrow">→</span> Departures <em>(One-to-Many)</em><br>
+                                            <span class="relationship-arrow">→</span> Arrivals <em>(One-to-Many)</em>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Airline Table -->
+                        <div class="col-md-6 mb-4">
+                            <div class="schema-table">
+                                <div class="schema-table-header">
+                                    <h5 class="mb-0"><i class="fas fa-building me-2"></i>Airline</h5>
+                                </div>
+                                <div class="schema-table-body">
+                                    <div class="schema-row">
+                                        <strong>id</strong> <span class="field-type">Integer (Primary Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>name</strong> <span class="field-type">String (100)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>logo</strong> <span class="field-type">String (200)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>Relationships:</strong>
+                                        <div class="relationship-table">
+                                            <span class="relationship-arrow">→</span> Flights <em>(One-to-Many)</em>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Flight Table -->
+                        <div class="col-md-6 mb-4">
+                            <div class="schema-table">
+                                <div class="schema-table-header">
+                                    <h5 class="mb-0"><i class="fas fa-plane me-2"></i>Flight</h5>
+                                </div>
+                                <div class="schema-table-body">
+                                    <div class="schema-row">
+                                        <strong>id</strong> <span class="field-type">Integer (Primary Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>flight_number</strong> <span class="field-type">String (10)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>airline_id</strong> <span class="field-type">Integer (Foreign Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>origin_id</strong> <span class="field-type">Integer (Foreign Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>destination_id</strong> <span class="field-type">Integer (Foreign Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>departure_time</strong> <span class="field-type">DateTime</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>arrival_time</strong> <span class="field-type">DateTime</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>price</strong> <span class="field-type">Float</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>capacity</strong> <span class="field-type">Integer</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>available_seats</strong> <span class="field-type">Integer</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>Relationships:</strong>
+                                        <div class="relationship-table">
+                                            <span class="relationship-arrow">←</span> Airline <em>(Many-to-One)</em><br>
+                                            <span class="relationship-arrow">←</span> Origin Airport <em>(Many-to-One)</em><br>
+                                            <span class="relationship-arrow">←</span> Destination Airport <em>(Many-to-One)</em><br>
+                                            <span class="relationship-arrow">→</span> Bookings <em>(One-to-Many)</em>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Booking Table -->
+                        <div class="col-md-6 mb-4">
+                            <div class="schema-table">
+                                <div class="schema-table-header">
+                                    <h5 class="mb-0"><i class="fas fa-ticket-alt me-2"></i>Booking</h5>
+                                </div>
+                                <div class="schema-table-body">
+                                    <div class="schema-row">
+                                        <strong>id</strong> <span class="field-type">Integer (Primary Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>booking_reference</strong> <span class="field-type">String (8), Unique</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>user_id</strong> <span class="field-type">Integer (Foreign Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>flight_id</strong> <span class="field-type">Integer (Foreign Key)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>booking_date</strong> <span class="field-type">DateTime</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>seat_number</strong> <span class="field-type">String (4)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>passenger_name</strong> <span class="field-type">String (100)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>passenger_email</strong> <span class="field-type">String (120)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>passenger_phone</strong> <span class="field-type">String (20)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>status</strong> <span class="field-type">String (20)</span>
+                                    </div>
+                                    <div class="schema-row">
+                                        <strong>Relationships:</strong>
+                                        <div class="relationship-table">
+                                            <span class="relationship-arrow">←</span> User <em>(Many-to-One)</em><br>
+                                            <span class="relationship-arrow">←</span> Flight <em>(Many-to-One)</em>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center mt-3">
+                        <h4>Database Schema Diagram</h4>
+                        <div class="card p-3 mt-3">
+                            <!-- ASCII art diagram of the tables relationship -->
+                            <pre class="mb-0 text-primary">
+    User          Airport                Airline
+    ┃             ┃                      ┃
+    ┃             ┣━━━━━━━━┓             ┃
+    ┃             ┃        ┃             ┃
+    ┗━━━━━━━┓     ┃        ┃             ┃
+            ┃     ┃        ┃             ┃
+            ▼     ▼        ▼             ▼
+           Booking ◄───── Flight ◄────────┘
+                                  
+            </pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

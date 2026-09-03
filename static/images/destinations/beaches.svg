@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Beaches">
+  <circle cx="60" cy="60" r="58" fill="#e6f4fb"/>
+  <circle cx="86" cy="34" r="13" fill="#ecc94b"/>
+  <path d="M0 74h120v46H0z" fill="#2b6cb0"/>
+  <path d="M0 74c14 0 14 8 28 8s14-8 28-8 14 8 28 8 14-8 28-8v10c-14 0-14 8-28 8s-14-8-28-8-14 8-28 8-14-8-28-8z" fill="#63b3ed"/>
+  <path d="M0 96c22 0 30 12 60 12s38-12 60-12v24H0z" fill="#f6e05e"/>
+  <path d="M46 96V60" stroke="#8b5a2b" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M46 60c-12-10-24-8-30 0 10-4 20-2 30 4zM46 60c12-10 24-8 30 0-10-4-20-2-30 4zM46 60c-4-14 2-24 12-27-6 8-8 17-6 29z" fill="#48bb78"/>
+</svg>

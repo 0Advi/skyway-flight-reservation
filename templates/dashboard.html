@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+
+{% block title %}My Bookings - SkyWay{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm bg-white-content">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0"><i class="fas fa-bookmark text-accent2 me-2"></i>My Bookings</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-dark">Welcome, <span class="fw-bold text-accent">{{ current_user.username }}</span>! Here you can view and manage your flight bookings.</p>
+                <a href="{{ url_for('search') }}" class="btn btn-accent">
+                    <i class="fas fa-search me-1"></i> Search New Flights
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        {% if bookings %}
+            <h4 class="mb-3 text-dark">Your Bookings</h4>
+            
+            <div class="row row-cols-1 row-cols-md-2 g-4 mb-4">
+                {% for booking in bookings %}
+                <div class="col">
+                    <div class="card h-100 shadow-sm bg-white-content">
+                        <div class="card-header d-flex justify-content-between align-items-center bg-primary text-white">
+                            <h5 class="mb-0">Booking #{{ booking.booking_reference }}</h5>
+                            <span class="badge {% if booking.status == 'confirmed' %}bg-accent2{% elif booking.status == 'cancelled' %}bg-danger{% else %}bg-warning{% endif %}">
+                                {{ booking.status }}
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <div>
+                                        <h6 class="mb-0 text-primary">{{ booking.flight.origin_airport.city }}</h6>
+                                        <p class="badge bg-primary mb-0">{{ booking.flight.origin_airport.code }}</p>
+                                        <p class="text-muted mb-0">{{ booking.flight.departure_time.strftime('%a, %b %d - %H:%M') }}</p>
+                                    </div>
+                                    <div class="text-center">
+                                        <i class="fas fa-plane text-accent2" style="transform: rotate(45deg);"></i>
+                                    </div>
+                                    <div class="text-end">
+                                        <h6 class="mb-0 text-primary">{{ booking.flight.destination_airport.city }}</h6>
+                                        <p class="badge bg-primary mb-0">{{ booking.flight.destination_airport.code }}</p>
+                                        <p class="text-muted mb-0">{{ booking.flight.arrival_time.strftime('%a, %b %d - %H:%M') }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <div class="text-primary small fw-bold">Airline</div>
+                                    <div class="text-accent text-dark">{{ booking.flight.airline.name }}</div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="text-primary small fw-bold">Flight</div>
+                                    <div class="text-accent text-dark">{{ booking.flight.flight_number }}</div>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <div class="text-primary small fw-bold">Passenger</div>
+                                    <div class="text-accent text-dark">{{ booking.passenger_name }}</div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="text-primary small fw-bold">Price</div>
+                                    <div class="text-accent2 fw-bold text-dark">${{ '%.2f'|format(booking.flight.price) }}</div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-muted small">
+                                <i class="fas fa-calendar-check text-accent me-1"></i> Booked on {{ booking.booking_date.strftime('%b %d, %Y') }}
+                            </div>
+                        </div>
+                        {% if booking.status == 'confirmed' %}
+                        <div class="card-footer bg-transparent">
+                            <div class="d-grid">
+                                <button class="btn btn-outline-danger btn-sm" onclick="cancelBooking('{{ booking.id }}')">
+                                    <i class="fas fa-times me-1"></i> Cancel Booking
+                                </button>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-info border-accent" style="border-left: 4px solid var(--sky-accent);">
+                <i class="fas fa-info-circle text-accent me-2"></i>
+                You don't have any bookings yet. Start by searching for flights.
+            </div>
+            <div class="text-center mt-3">
+                <a href="{{ url_for('search') }}" class="btn btn-accent">
+                    <i class="fas fa-search me-1"></i> Search Flights
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function cancelBooking(bookingId) {
+        if (confirm('Are you sure you want to cancel this booking? This action cannot be undone.')) {
+            // Make an AJAX call to cancel the booking
+            fetch(`/booking/${bookingId}/cancel`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Your booking has been cancelled.');
+                    location.reload(); // Reload to see the updated status
+                } else {
+                    alert('Error: ' + (data.message || 'Could not cancel booking'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while trying to cancel the booking.');
+            });
+        }
+    }
+</script>
+{% endblock %}

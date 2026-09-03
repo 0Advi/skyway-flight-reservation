@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block title %}Booking Confirmed - SkyWay{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-success shadow-sm mb-4">
+            <div class="card-header bg-success text-white">
+                <h3 class="mb-0"><i class="fas fa-check-circle me-2"></i>Booking Confirmed</h3>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="fas fa-check-circle text-success" style="font-size: 5rem;"></i>
+                    <h2 class="mt-3">Thank You For Your Booking!</h2>
+                    <p class="lead">Your flight has been successfully booked.</p>
+                    <div class="alert alert-info">
+                        <strong>Booking Reference:</strong> {{ booking.booking_reference }}
+                    </div>
+                </div>
+                
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">Flight Details</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <h6>Airline</h6>
+                                <p>{{ booking.flight.airline.name }}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Flight Number</h6>
+                                <p>{{ booking.flight.flight_number }}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <h6>Departure</h6>
+                                <p>
+                                    {{ booking.flight.origin_airport.city }} ({{ booking.flight.origin_airport.code }})<br>
+                                    {{ booking.flight.departure_time.strftime('%a, %b %d, %Y - %H:%M') }}
+                                </p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Arrival</h6>
+                                <p>
+                                    {{ booking.flight.destination_airport.city }} ({{ booking.flight.destination_airport.code }})<br>
+                                    {{ booking.flight.arrival_time.strftime('%a, %b %d, %Y - %H:%M') }}
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <h6>Passenger</h6>
+                                <p>{{ booking.passenger_name }}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Status</h6>
+                                <p>
+                                    <span class="badge bg-success">{{ booking.status }}</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">Payment Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <div>Base Fare</div>
+                            <div>${{ '%.2f'|format(booking.flight.price - 50) }}</div>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <div>Taxes & Fees</div>
+                            <div>$50.00</div>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between fw-bold">
+                            <div>Total</div>
+                            <div>${{ '%.2f'|format(booking.flight.price) }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center">
+                    <p class="mb-4">A confirmation email has been sent to {{ booking.passenger_email }}</p>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary me-2">
+                        <i class="fas fa-list me-1"></i> View All Bookings
+                    </a>
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-home me-1"></i> Return to Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
