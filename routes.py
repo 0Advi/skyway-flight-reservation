@@ -5,11 +5,17 @@ from flask import render_template, redirect, url_for, request, flash, jsonify, s
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import text
+from sqlalchemy.orm import joinedload
 
-from app import app, db
+from app import app, db, limiter
 from models import User, Flight, Booking, Airport, Airline, utcnow
 from forms import LoginForm, RegisterForm, FlightSearchForm, BookingForm, FlightForm, SQLQueryForm, ProfileForm
 from utils import generate_booking_reference, seed_sample_data
+
+# Rows per page on the admin lists. Without this the flight list rendered
+# all 3,240 rows into a single 4.3 MB response.
+PER_PAGE = 25
+
 
 def claim_seat(flight_id):
     """Take one seat off a flight, atomically.
@@ -200,6 +206,8 @@ def destinations(category):
 
 # Authentication routes
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("10 per minute; 40 per hour", methods=["POST"],
+               error_message="Too many login attempts. Please wait a minute and try again.")
 def login():
     if current_user.is_authenticated:
         # Check if there's a stored booking redirect
@@ -227,6 +235,8 @@ def login():
     return render_template('auth/login.html', form=form)
 
 @app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("5 per hour", methods=["POST"],
+               error_message="Too many accounts created from this address. Please try again later.")
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
@@ -480,6 +490,8 @@ def confirmation():
 
 # Admin routes
 @app.route('/admin', methods=['GET', 'POST'])
+@limiter.limit("5 per minute; 20 per hour", methods=["POST"],
+               error_message="Too many login attempts. Please wait a minute and try again.")
 def admin_login():
     # If user is already logged in and is admin, redirect to dashboard
     if current_user.is_authenticated and current_user.is_admin:
@@ -529,8 +541,17 @@ def admin_flights():
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('index'))
     
-    flights = Flight.query.order_by(Flight.departure_time).all()
-    return render_template('admin/flights.html', flights=flights)
+    # joinedload avoids three extra queries per row for the airline and the
+    # two airports, which the table renders for every flight.
+    pagination = (Flight.query
+                  .options(joinedload(Flight.airline),
+                           joinedload(Flight.origin_airport),
+                           joinedload(Flight.destination_airport))
+                  .order_by(Flight.departure_time)
+                  .paginate(page=request.args.get('page', 1, type=int),
+                            per_page=PER_PAGE, error_out=False))
+    return render_template('admin/flights.html',
+                           flights=pagination.items, pagination=pagination)
 
 @app.route('/admin/flight/<int:flight_id>', methods=['GET', 'POST'])
 @login_required
@@ -639,8 +660,14 @@ def admin_bookings():
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('index'))
     
-    bookings = Booking.query.order_by(Booking.booking_date.desc()).all()
-    return render_template('admin/bookings.html', bookings=bookings)
+    pagination = (Booking.query
+                  .options(joinedload(Booking.passenger),
+                           joinedload(Booking.flight))
+                  .order_by(Booking.booking_date.desc())
+                  .paginate(page=request.args.get('page', 1, type=int),
+                            per_page=PER_PAGE, error_out=False))
+    return render_template('admin/bookings.html',
+                           bookings=pagination.items, pagination=pagination)
 
 @app.route('/admin/booking/<int:booking_id>/cancel', methods=['POST'])
 @login_required
@@ -737,14 +764,25 @@ def admin_sql_editor():
     
     if form.validate_on_submit():
         query = form.sql_query.data.strip()
-        
+
         # Add to history if not already there
         if query not in query_history:
             query_history.insert(0, query)
             query_history = query_history[:10]  # Keep only the last 10 queries
             session['query_history'] = query_history
-        
+
         is_select = query.lower().strip().startswith('select')
+
+        # Anything that writes needs the confirmation box ticked. A mistyped
+        # DELETE without a WHERE clause is otherwise one keystroke away and
+        # cannot be undone.
+        if not is_select and not form.confirm_write.data:
+            error = ('This statement modifies data. Tick "I understand this '
+                     'modifies data" to run it.')
+            return render_template(
+                'admin/sql_editor.html', form=form, result=None, columns=[],
+                error=error, is_select=False, execution_time=0, row_count=0,
+                query_history=query_history)
         
         try:
             start_time = time.time()
@@ -801,24 +839,27 @@ def admin_view_table_data(table_name):
         return redirect(url_for('admin_database_schema'))
     
     model_class = table_models[table_name]
-    records = model_class.query.all()
-    
+    pagination = model_class.query.paginate(
+        page=request.args.get('page', 1, type=int),
+        per_page=PER_PAGE, error_out=False)
+
     # Get column names
     column_names = [column.name for column in model_class.__table__.columns]
-    
+
     # Convert records to dictionaries for easier handling in template
     records_dicts = []
-    for record in records:
+    for record in pagination.items:
         record_dict = {}
         for column in column_names:
             record_dict[column] = getattr(record, column)
         records_dicts.append(record_dict)
-    
+
     return render_template(
-        'admin/table_data.html', 
+        'admin/table_data.html',
         table_name=table_name,
         columns=column_names,
-        records=records_dicts
+        records=records_dicts,
+        pagination=pagination
     )
 
 # Custom error handlers

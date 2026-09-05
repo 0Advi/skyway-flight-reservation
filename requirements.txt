@@ -10,6 +10,7 @@ Flask-Migrate>=4.1.0
 
 # Authentication
 Flask-Login>=0.6.3
+Flask-Limiter>=3.8.0
 
 # Forms and validation
 Flask-WTF>=1.2.2

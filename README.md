@@ -61,8 +61,13 @@ PORT=8000 venv/bin/python main.py
 |-------|------------------------------|----------|--------------|
 | Admin | http://127.0.0.1:5001/admin  | `admin`  | `dreamer@01` |
 
-Regular users can sign up at `/register`. If the admin password ever stops
-working, reset it with `venv/bin/python reset_admin.py`.
+Regular users can sign up at `/register`. Passwords must be at least 10
+characters and are checked against a list of common choices. If the admin
+password ever stops working, reset it with `venv/bin/python reset_admin.py`.
+
+Login attempts are rate limited -- 5 per minute on the admin form, 10 on the
+passenger form. If you lock yourself out while testing, wait a minute or restart
+the app.
 
 ---
 
@@ -76,6 +81,8 @@ working, reset it with `venv/bin/python reset_admin.py`.
 ├── routes.py           # All URLs and page logic
 ├── forms.py            # Form definitions and validation
 ├── utils.py            # Helpers + the sample data loaded on first run
+├── currency.py         # Exchange rates and price formatting (single source)
+├── migrations/         # Database schema history (Flask-Migrate)
 ├── seed_data.py        # Optional: load a larger demo dataset (see below)
 ├── reset_admin.py      # Optional: reset the admin password
 ├── requirements.txt    # Python dependencies
@@ -126,6 +133,8 @@ variable on the command line:
 | `PORT`           | `5001`                               | Port the dev server listens on   |
 | `SESSION_SECRET` | `dev_secret_key`                     | Session signing key — change for production |
 | `DATABASE_URL`   | SQLite at `instance/flight_reservation.db` | Database connection string |
+| `SKYWAY_ENV`     | unset                                | Set to `production` to require a real `SESSION_SECRET` |
+| `RATELIMIT_STORAGE_URI` | `memory://`                   | Where login rate limits are counted |
 
 ### Using PostgreSQL instead of SQLite
 
@@ -159,19 +168,54 @@ rm -rf instance && venv/bin/python main.py
 
 ---
 
+## Changing the Database Schema
+
+The schema is managed by Flask-Migrate. Migrations are applied automatically when
+the app starts, so a fresh database is built from them and an existing one is
+brought forward -- normally you never need to run anything by hand.
+
+After editing `models.py`, record the change:
+
+```bash
+FLASK_APP=app.py venv/bin/flask db migrate -m "what changed"
+```
+
+Read the generated file under `migrations/versions/` before applying it -- Alembic
+guesses, and it does not always guess correctly. Then:
+
+```bash
+FLASK_APP=app.py venv/bin/flask db upgrade
+```
+
+`flask db downgrade` steps back one revision, and `flask db current` shows where
+the database is.
+
+---
+
 ## Tech Stack
 
-- **Backend:** Python 3.11+, Flask, SQLAlchemy, Flask-Login, Flask-WTF, Flask-Migrate
+- **Backend:** Python 3.11+, Flask, SQLAlchemy, Flask-Login, Flask-WTF, Flask-Migrate, Flask-Limiter
 - **Frontend:** Bootstrap 5, Font Awesome, vanilla JavaScript
 - **Database:** SQLite for development, PostgreSQL supported for production
 
 ## Running in Production
 
-Use a real WSGI server rather than the development server, and set a real secret:
+Use a real WSGI server rather than the development server, and set a real secret.
+With `SKYWAY_ENV=production` the app refuses to start if `SESSION_SECRET` is
+missing or still the development default, so a misconfigured deploy fails loudly
+instead of running with a publicly known key:
 
 ```bash
-SESSION_SECRET="$(python3 -c 'import secrets;print(secrets.token_hex(32))')" venv/bin/gunicorn --bind 0.0.0.0:5001 main:app
+SKYWAY_ENV=production SESSION_SECRET="$(python3 -c 'import secrets;print(secrets.token_hex(32))')" venv/bin/gunicorn --bind 0.0.0.0:5001 main:app
 ```
+
+Two things to know when running more than one worker:
+
+- Login rate limits are counted in memory per process, so each worker enforces
+  its own. Point `RATELIMIT_STORAGE_URI` at Redis to share one limit.
+- Schema migrations run at startup, so every worker tries to apply them at once.
+  Run `flask db upgrade` as a separate deploy step instead, before starting the
+  server.
 
 ---
 

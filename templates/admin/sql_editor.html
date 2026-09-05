@@ -107,6 +107,18 @@
                                 </ul>
                             </div>
                         </div>
+
+                        <div class="form-check mt-3">
+                            {{ form.confirm_write(class="form-check-input", id="confirmWrite") }}
+                            <label class="form-check-label" for="confirmWrite">
+                                <i class="fas fa-exclamation-triangle text-warning me-1"></i>
+                                I understand this modifies data
+                            </label>
+                            <div class="form-text">
+                                Required for anything other than SELECT. Writes are committed
+                                immediately and cannot be undone.
+                            </div>
+                        </div>
                     </form>
                     
                     {% if result %}

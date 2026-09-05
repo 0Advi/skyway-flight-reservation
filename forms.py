@@ -1,8 +1,27 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SubmitField, SelectField, DateField, DecimalField, IntegerField, DateTimeField, TextAreaField
-from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
+from wtforms import StringField, PasswordField, SubmitField, SelectField, DateField, DecimalField, IntegerField, DateTimeField, TextAreaField, BooleanField
+from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError, Optional
 from datetime import datetime
 from models import User, utcnow
+
+# Passwords people actually pick. Short list on purpose -- it catches the
+# worst choices without pretending to be a full breach corpus.
+COMMON_PASSWORDS = {
+    'password', 'password1', 'password123', '12345678', '123456789',
+    '1234567890', 'qwerty123', 'qwertyuiop', 'letmein123', 'welcome123',
+    'admin12345', 'iloveyou1', 'sunshine1', 'princess1', 'football1',
+    'passw0rd', 'p@ssw0rd', 'abc12345', 'trustno1', 'dragon123',
+}
+
+
+def validate_password_strength(password):
+    """Raise if the password is one of the obvious ones.
+
+    Length is enforced by the field's own validator; this only rejects
+    passwords that are common enough to be guessed early in an attack.
+    """
+    if password and password.strip().lower() in COMMON_PASSWORDS:
+        raise ValidationError('That password is too common. Please choose another.')
 
 class LoginForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired()])
@@ -12,7 +31,7 @@ class LoginForm(FlaskForm):
 class RegisterForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired(), Length(min=3, max=64)])
     email = StringField('Email', validators=[DataRequired(), Email()])
-    password = PasswordField('Password', validators=[DataRequired(), Length(min=6)])
+    password = PasswordField('Password', validators=[DataRequired(), Length(min=10, max=128)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
     first_name = StringField('First Name', validators=[Length(max=50)])
     last_name = StringField('Last Name', validators=[Length(max=50)])
@@ -29,6 +48,9 @@ class RegisterForm(FlaskForm):
         user = User.query.filter_by(email=email.data).first()
         if user:
             raise ValidationError('Email already registered. Please use a different one.')
+
+    def validate_password(self, password):
+        validate_password_strength(password.data)
 
 class FlightSearchForm(FlaskForm):
     origin = SelectField('Origin', validators=[DataRequired()])
@@ -82,6 +104,7 @@ class FlightForm(FlaskForm):
 
 class SQLQueryForm(FlaskForm):
     sql_query = TextAreaField('SQL Query', validators=[DataRequired()])
+    confirm_write = BooleanField('I understand this modifies data')
     submit = SubmitField('Execute Query')
 
 class ProfileForm(FlaskForm):
@@ -90,6 +113,9 @@ class ProfileForm(FlaskForm):
     phone_number = StringField('Phone Number', validators=[Length(max=20)])
     address = StringField('Address', validators=[Length(max=200)])
     current_password = PasswordField('Current Password')
-    new_password = PasswordField('New Password', validators=[Length(min=6, max=64)])
+    new_password = PasswordField('New Password', validators=[Optional(), Length(min=10, max=128)])
     confirm_new_password = PasswordField('Confirm New Password', validators=[EqualTo('new_password')])
     submit = SubmitField('Update Profile')
+
+    def validate_new_password(self, new_password):
+        validate_password_strength(new_password.data)

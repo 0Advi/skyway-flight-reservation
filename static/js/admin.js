@@ -1,18 +1,8 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize datatable for flights table if it exists
-    const flightsTable = document.getElementById('flightsTable');
-    if (flightsTable) {
-        // Sort table by departure time
-        sortTable(flightsTable, 3);
-    }
-    
-    // Initialize datatable for bookings table if it exists
-    const bookingsTable = document.getElementById('bookingsTable');
-    if (bookingsTable) {
-        // Sort table by booking date (newest first)
-        sortTable(bookingsTable, 5, true);
-    }
-    
+    // Ordering is done by the server (and the lists are paginated), so there
+    // is no client-side sort here -- re-sorting a single page would contradict
+    // the order the rows were selected in.
+
     // Handle flight form validation
     const flightForm = document.querySelector('form');
     if (flightForm && (window.location.href.includes('edit_flight') || window.location.href.includes('new_flight'))) {
@@ -48,25 +38,3 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
-
-function sortTable(table, columnIndex, descending = false) {
-    const tbody = table.querySelector('tbody');
-    const rows = Array.from(tbody.querySelectorAll('tr'));
-    
-    rows.sort((a, b) => {
-        const aValue = a.cells[columnIndex].textContent.trim();
-        const bValue = b.cells[columnIndex].textContent.trim();
-        
-        if (descending) {
-            return bValue.localeCompare(aValue);
-        } else {
-            return aValue.localeCompare(bValue);
-        }
-    });
-    
-    // Remove existing rows
-    rows.forEach(row => tbody.removeChild(row));
-    
-    // Append sorted rows
-    rows.forEach(row => tbody.appendChild(row));
-}
