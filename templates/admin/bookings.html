@@ -90,7 +90,7 @@
                         cancelBtn.remove();
                     }
                 } else {
-                    alert('Error: ' + data.message || 'Failed to cancel booking');
+                    alert(data.message || 'Failed to cancel booking');
                 }
             })
             .catch(error => {

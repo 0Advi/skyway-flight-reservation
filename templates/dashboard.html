@@ -124,7 +124,7 @@
                     alert('Your booking has been cancelled.');
                     location.reload(); // Reload to see the updated status
                 } else {
-                    alert('Error: ' + (data.message || 'Could not cancel booking'));
+                    alert(data.message || 'Could not cancel booking');
                 }
             })
             .catch(error => {

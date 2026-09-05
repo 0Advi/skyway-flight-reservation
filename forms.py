@@ -66,6 +66,20 @@ class FlightForm(FlaskForm):
         if self.origin.data == destination.data:
             raise ValidationError('Origin and destination cannot be the same.')
 
+    def validate_capacity(self, capacity):
+        if capacity.data is not None and capacity.data < 1:
+            raise ValidationError('Capacity must be at least 1.')
+
+    def validate_available_seats(self, available_seats):
+        if available_seats.data is None:
+            return
+        if available_seats.data < 0:
+            raise ValidationError('Available seats cannot be negative.')
+        if self.capacity.data is not None and available_seats.data > self.capacity.data:
+            raise ValidationError(
+                f'Available seats cannot exceed capacity ({self.capacity.data}).'
+            )
+
 class SQLQueryForm(FlaskForm):
     sql_query = TextAreaField('SQL Query', validators=[DataRequired()])
     submit = SubmitField('Execute Query')

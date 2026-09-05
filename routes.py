@@ -11,6 +11,40 @@ from models import User, Flight, Booking, Airport, Airline
 from forms import LoginForm, RegisterForm, FlightSearchForm, BookingForm, FlightForm, SQLQueryForm, ProfileForm
 from utils import generate_booking_reference, seed_sample_data
 
+def claim_seat(flight_id):
+    """Take one seat off a flight, atomically.
+
+    The check and the decrement happen in a single UPDATE, so two requests
+    competing for the last seat cannot both succeed. Returns True if a seat
+    was taken, False if the flight was already full.
+    """
+    rows = db.session.query(Flight).filter(
+        Flight.id == flight_id,
+        Flight.available_seats > 0
+    ).update(
+        {Flight.available_seats: Flight.available_seats - 1},
+        synchronize_session=False
+    )
+    return rows == 1
+
+
+def release_seat(flight_id):
+    """Give one seat back to a flight, atomically.
+
+    Capped at the aircraft's capacity so that a stray extra call can never
+    inflate inventory past the number of seats that physically exist.
+    Returns True if a seat was returned.
+    """
+    rows = db.session.query(Flight).filter(
+        Flight.id == flight_id,
+        Flight.available_seats < Flight.capacity
+    ).update(
+        {Flight.available_seats: Flight.available_seats + 1},
+        synchronize_session=False
+    )
+    return rows == 1
+
+
 # Initialize the database with sample data
 def initialize_db():
     seed_sample_data()
@@ -274,21 +308,29 @@ def edit_profile():
 @login_required
 def cancel_booking(booking_id):
     booking = Booking.query.get_or_404(booking_id)
-    
+
     # Check if the booking belongs to the current user
     if booking.user_id != current_user.id:
         return jsonify({'success': False, 'message': 'Unauthorized access'}), 403
-    
+
+    # Only a confirmed booking releases a seat. Without this check, repeated
+    # calls would return a seat to inventory every time.
+    if booking.status != 'confirmed':
+        return jsonify({
+            'success': False,
+            'message': f'This booking is already {booking.status}.'
+        }), 409
+
     try:
         booking.status = 'cancelled'
-        
+
         # Return the seat to available inventory
-        flight = Flight.query.get(booking.flight_id)
-        flight.available_seats += 1
-        
+        release_seat(booking.flight_id)
+
         db.session.commit()
         return jsonify({'success': True})
     except Exception as e:
+        db.session.rollback()
         logging.error(f"Error cancelling booking: {str(e)}")
         return jsonify({'success': False, 'message': str(e)}), 500
 
@@ -376,7 +418,13 @@ def booking(flight_id):
     
     form = BookingForm()
     if form.validate_on_submit():
-        # Create booking
+        # Take the seat first. This is the point where two people competing
+        # for the last seat are separated -- only one claim can succeed.
+        if not claim_seat(flight.id):
+            db.session.rollback()
+            flash('Sorry, the last seat on this flight was just taken.', 'danger')
+            return redirect(url_for('search'))
+
         booking_ref = generate_booking_reference()
         booking = Booking(
             booking_reference=booking_ref,
@@ -387,13 +435,18 @@ def booking(flight_id):
             passenger_phone=form.passenger_phone.data,
             status='confirmed'
         )
-        
-        # Update available seats
-        flight.available_seats -= 1
-        
-        db.session.add(booking)
-        db.session.commit()
-        
+
+        try:
+            db.session.add(booking)
+            db.session.commit()
+        except Exception as e:
+            # The seat claim is part of this transaction, so rolling back
+            # returns it to inventory automatically.
+            db.session.rollback()
+            logging.error(f"Error creating booking: {str(e)}")
+            flash('Something went wrong while confirming your booking. Please try again.', 'danger')
+            return redirect(url_for('search'))
+
         # Store booking reference for confirmation page
         session['last_booking'] = booking_ref
         flash('Your booking has been confirmed!', 'success')
@@ -542,14 +595,42 @@ def admin_delete_flight(flight_id):
         return jsonify({'success': False, 'message': 'Unauthorized access'}), 403
     
     flight = Flight.query.get_or_404(flight_id)
-    
+
+    # Passenger records must outlive the flight, so a booked flight cannot be
+    # removed. Without this the delete fails on a foreign key and the admin
+    # sees a raw database error instead of an explanation.
+    active = Booking.query.filter_by(flight_id=flight.id, status='confirmed').count()
+    if active:
+        return jsonify({
+            'success': False,
+            'message': (
+                f'Cannot delete flight {flight.flight_number}: '
+                f'{active} passenger{"s are" if active > 1 else " is"} still booked. '
+                'Cancel those bookings first.'
+            )
+        }), 409
+
+    # Cancelled bookings still reference the flight, so they block the delete
+    # at the database level too.
+    historical = Booking.query.filter_by(flight_id=flight.id).count()
+    if historical:
+        return jsonify({
+            'success': False,
+            'message': (
+                f'Cannot delete flight {flight.flight_number}: it has '
+                f'{historical} cancelled booking{"s" if historical > 1 else ""} '
+                'in its history.'
+            )
+        }), 409
+
     try:
         db.session.delete(flight)
         db.session.commit()
         return jsonify({'success': True})
     except Exception as e:
+        db.session.rollback()
         logging.error(f"Error deleting flight: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': 'Could not delete this flight.'}), 500
 
 @app.route('/admin/bookings')
 @login_required
@@ -568,17 +649,25 @@ def admin_cancel_booking(booking_id):
         return jsonify({'success': False, 'message': 'Unauthorized access'}), 403
     
     booking = Booking.query.get_or_404(booking_id)
-    
+
+    # Same guard as the passenger-facing route: cancelling an already-cancelled
+    # booking must not hand back a second seat.
+    if booking.status != 'confirmed':
+        return jsonify({
+            'success': False,
+            'message': f'This booking is already {booking.status}.'
+        }), 409
+
     try:
         booking.status = 'cancelled'
-        
+
         # Return the seat to available inventory
-        flight = Flight.query.get(booking.flight_id)
-        flight.available_seats += 1
-        
+        release_seat(booking.flight_id)
+
         db.session.commit()
         return jsonify({'success': True})
     except Exception as e:
+        db.session.rollback()
         logging.error(f"Error cancelling booking: {str(e)}")
         return jsonify({'success': False, 'message': str(e)}), 500
 
