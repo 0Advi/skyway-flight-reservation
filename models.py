@@ -1,6 +1,17 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from app import db
 from flask_login import UserMixin
+from currency import format_price
+
+
+def utcnow():
+    """Current UTC time, as a naive datetime.
+
+    Everything in this app stores and compares UTC. Values are kept naive
+    because SQLite has no native timezone type -- the discipline is that a
+    datetime column is always UTC, and local time appears only at display.
+    """
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -8,7 +19,7 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
     is_admin = db.Column(db.Boolean, default=False)
-    date_registered = db.Column(db.DateTime, default=datetime.utcnow)
+    date_registered = db.Column(db.DateTime, default=utcnow)
     
     # Profile fields that will be added through migration
     first_name = db.Column(db.String(50))
@@ -56,7 +67,7 @@ class Flight(db.Model):
     destination_id = db.Column(db.Integer, db.ForeignKey('airport.id'), nullable=False)
     departure_time = db.Column(db.DateTime, nullable=False)
     arrival_time = db.Column(db.DateTime, nullable=False)
-    price = db.Column(db.Float, nullable=False)
+    price = db.Column(db.Numeric(10, 2), nullable=False)
     capacity = db.Column(db.Integer, nullable=False)
     available_seats = db.Column(db.Integer, nullable=False)
     bookings = db.relationship('Booking', backref='flight', lazy=True)
@@ -78,7 +89,8 @@ class Flight(db.Model):
             },
             'departure_time': self.departure_time.strftime('%Y-%m-%d %H:%M'),
             'arrival_time': self.arrival_time.strftime('%Y-%m-%d %H:%M'),
-            'price': f'₹{int(self.price * 83)}',  # Converting USD to INR (approximate rate)
+            'price': format_price(self.price, 'INR'),
+            'price_usd': float(self.price),
             'available_seats': self.available_seats
         }
 
@@ -87,7 +99,7 @@ class Booking(db.Model):
     booking_reference = db.Column(db.String(8), unique=True, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     flight_id = db.Column(db.Integer, db.ForeignKey('flight.id'), nullable=False)
-    booking_date = db.Column(db.DateTime, default=datetime.utcnow)
+    booking_date = db.Column(db.DateTime, default=utcnow)
     seat_number = db.Column(db.String(4))
     passenger_name = db.Column(db.String(100), nullable=False)
     passenger_email = db.Column(db.String(120), nullable=False)

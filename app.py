@@ -51,6 +51,12 @@ db.init_app(app)
 # Initialize flask-migrate
 migrate = Migrate(app, db)
 
+# Make currency conversion available to templates, so pages and the API all
+# format prices from the same rate table.
+from currency import format_price, rates_for_client
+app.jinja_env.globals['format_price'] = format_price
+app.jinja_env.globals['currency_rates'] = rates_for_client
+
 # Configure login manager
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -60,9 +66,6 @@ with app.app_context():
     # Import models here to avoid circular imports
     import models
     from models import User
-
-    # Create any tables that do not exist yet
-    db.create_all()
 
 @login_manager.user_loader
 def load_user(user_id):

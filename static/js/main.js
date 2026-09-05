@@ -64,26 +64,23 @@ function calculateDuration(departureTime, arrivalTime) {
     return `${hours}h ${minutes}m`;
 }
 function updatePrice(selector, basePrice) {
-    const conversionRates = {
-        'USD': 1.0,
-        'EUR': 0.92,
-        'GBP': 0.79,
-        'INR': 83.24,
-        'AUD': 1.53,
-        'CAD': 1.36
-    };
-    
+    // Rates are supplied by the server (see currency.py) rather than
+    // duplicated here, so client and server can never drift apart.
+    const rates = window.SKYWAY_RATES || {};
     const symbols = {
-        'USD': '$',
-        'EUR': '€',
-        'GBP': '£',
-        'INR': '₹',
-        'AUD': 'A$',
-        'CAD': 'C$'
+        'USD': '$', 'EUR': '\u20ac', 'GBP': '\u00a3',
+        'INR': '\u20b9', 'AUD': 'A$', 'CAD': 'C$'
     };
-    
+    const noDecimals = ['INR'];
+
     const currency = selector.value;
-    const convertedPrice = basePrice * conversionRates[currency];
-    const priceElement = selector.nextElementSibling;
-    priceElement.textContent = `${symbols[currency]}${convertedPrice.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    const convertedPrice = basePrice * (rates[currency] ?? 1);
+    const digits = noDecimals.includes(currency) ? 0 : 2;
+
+    const priceElement = selector.parentElement.querySelector('.price-value')
+                      || selector.nextElementSibling;
+    priceElement.textContent = symbols[currency] + convertedPrice.toLocaleString('en-US', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+    });
 }

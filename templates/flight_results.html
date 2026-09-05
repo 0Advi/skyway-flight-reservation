@@ -77,15 +77,17 @@
                         </div>
                         <div class="col-md-2 text-center mb-3 mb-md-0">
                             <div class="price">
-                                <select class="currency-selector form-select form-select-sm" onchange="updatePrice(this, {{ flight.price }})">
+                                <select class="currency-selector form-select form-select-sm"
+                                        aria-label="Display currency"
+                                        onchange="updatePrice(this, {{ flight.price }})">
+                                    <option value="INR" selected>INR (₹)</option>
                                     <option value="USD">USD ($)</option>
                                     <option value="EUR">EUR (€)</option>
                                     <option value="GBP">GBP (£)</option>
-                                    <option value="INR">INR (₹)</option>
                                     <option value="AUD">AUD (A$)</option>
                                     <option value="CAD">CAD (C$)</option>
                                 </select>
-                                <span class="price-value">₹{{ "{:,.0f}".format(flight.price * 83) }}</span>
+                                <span class="price-value">{{ format_price(flight.price, 'INR') }}</span>
                             </div>
                             <small class="text-muted">{{ flight.available_seats }} seats left</small>
                         </div>
@@ -124,20 +126,4 @@
     color: #333; /* Dark gray or another suitable color */
 }
 </style>
-<script>
-function updatePrice(select, price) {
-    const currency = select.value;
-    let convertedPrice = price; //Default to INR
-
-    if (currency === 'USD') convertedPrice = price / 83; //Example conversion, replace with actual rates
-    else if (currency === 'EUR') convertedPrice = price / 90; //Example conversion, replace with actual rates
-    else if (currency === 'GBP') convertedPrice = price / 100; //Example conversion, replace with actual rates
-    else if (currency === 'AUD') convertedPrice = price / 60; //Example conversion, replace with actual rates
-    else if (currency === 'CAD') convertedPrice = price / 65; //Example conversion, replace with actual rates
-
-
-    const priceValueSpan = select.nextElementSibling;
-    priceValueSpan.textContent = `${select.selectedOptions[0].text.split(' ')[0]}${convertedPrice.toLocaleString('en-US', { style: 'currency', currency: currency })}`;
-}
-</script>
 {% endblock %}

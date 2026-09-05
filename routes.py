@@ -7,7 +7,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import text
 
 from app import app, db
-from models import User, Flight, Booking, Airport, Airline
+from models import User, Flight, Booking, Airport, Airline, utcnow
 from forms import LoginForm, RegisterForm, FlightSearchForm, BookingForm, FlightForm, SQLQueryForm, ProfileForm
 from utils import generate_booking_reference, seed_sample_data
 
@@ -65,7 +65,7 @@ def index():
     
     # Get some featured flights for the homepage
     featured_flights = Flight.query.filter(
-        Flight.departure_time > datetime.now()
+        Flight.departure_time > utcnow()
     ).order_by(Flight.departure_time).limit(6).all()
     
     # Vacation categories with Indian destinations
@@ -188,7 +188,7 @@ def destinations(category):
             destination['airport_id'] = airport.id
     
     # Get today's date for the date input min attribute
-    today = datetime.now().strftime('%Y-%m-%d')
+    today = utcnow().strftime('%Y-%m-%d')
     
     return render_template(
         'destinations.html',

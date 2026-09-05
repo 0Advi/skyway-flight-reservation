@@ -1,6 +1,6 @@
 
 from app import app, db
-from models import User, Flight, Airport, Airline, Booking
+from models import User, Flight, Airport, Airline, Booking, utcnow
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 import random
@@ -87,7 +87,7 @@ def seed_comprehensive_data():
 
         # Create 200 flights over next 30 days
         flights = []
-        base_date = datetime.now()
+        base_date = utcnow()
         
         for day in range(30):
             current_date = base_date + timedelta(days=day)
@@ -146,7 +146,7 @@ def seed_comprehensive_data():
                     passenger_email=user.email,
                     passenger_phone=user.phone_number,
                     status=random.choice(['confirmed', 'cancelled']),
-                    booking_date=datetime.now() - timedelta(days=random.randint(0, 30))
+                    booking_date=utcnow() - timedelta(days=random.randint(0, 30))
                 )
                 bookings.append(booking)
                 flight.available_seats -= 1

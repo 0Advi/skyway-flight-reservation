@@ -1,9 +1,10 @@
 import random
 import string
 from datetime import datetime, timedelta
-from models import Airport, Airline, Flight, db, User
+from models import Airport, Airline, Flight, db, User, utcnow
 import logging
 from werkzeug.security import generate_password_hash
+from currency import format_price as _format_price
 
 def generate_booking_reference():
     """Generate a unique 8-character booking reference"""
@@ -11,27 +12,9 @@ def generate_booking_reference():
     return ''.join(random.choices(chars, k=8))
 
 def format_price(price, currency='USD'):
-    """Format price with currency conversion"""
-    conversion_rates = {
-        'USD': 1.0,
-        'EUR': 0.92,
-        'GBP': 0.79,
-        'INR': 83.24,
-        'AUD': 1.53,
-        'CAD': 1.36,
-    }
-    
-    symbols = {
-        'USD': '$',
-        'EUR': '€',
-        'GBP': '£',
-        'INR': '₹',
-        'AUD': 'A$',
-        'CAD': 'C$',
-    }
-    
-    converted_price = price * conversion_rates.get(currency, 1.0)
-    return f"{symbols.get(currency, '$')}{converted_price:,.2f}"
+    """Format a price for display. Rates live in currency.py."""
+    return _format_price(price, currency)
+
 
 def calculate_flight_duration(departure, arrival):
     """Calculate flight duration between two datetime objects"""
@@ -79,7 +62,7 @@ def seed_sample_data():
         flights = []
         
         # Current date for reference
-        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
         
         # Generate flights for the next 30 days
         for i in range(30):

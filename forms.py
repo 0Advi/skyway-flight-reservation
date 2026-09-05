@@ -2,7 +2,7 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, SubmitField, SelectField, DateField, DecimalField, IntegerField, DateTimeField, TextAreaField
 from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
 from datetime import datetime
-from models import User
+from models import User, utcnow
 
 class LoginForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired()])
@@ -37,7 +37,7 @@ class FlightSearchForm(FlaskForm):
     submit = SubmitField('Search Flights')
     
     def validate_departure_date(self, departure_date):
-        if departure_date.data < datetime.now().date():
+        if departure_date.data < utcnow().date():
             raise ValidationError('Departure date cannot be in the past.')
 
 class BookingForm(FlaskForm):
