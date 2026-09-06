@@ -67,11 +67,20 @@
                             <div class="row mb-3">
                                 <div class="col-6">
                                     <div class="text-primary small fw-bold">Passenger</div>
-                                    <div class="text-accent text-dark">{{ booking.passenger_name }}</div>
+                                    <div class="text-accent text-dark">
+                                        {{ booking.passenger_name }}
+                                        {%- if booking.passenger_count > 1 %}
+                                        <span class="badge bg-secondary ms-1">+{{ booking.passenger_count - 1 }}</span>
+                                        {%- endif %}
+                                    </div>
                                 </div>
                                 <div class="col-6">
-                                    <div class="text-primary small fw-bold">Price</div>
-                                    <div class="text-accent2 fw-bold text-dark">${{ '%.2f'|format(booking.flight.price) }}</div>
+                                    <div class="text-primary small fw-bold">
+                                        {{ 'Price' if booking.passenger_count == 1 else 'Total' }}
+                                    </div>
+                                    <div class="text-accent2 fw-bold text-dark">
+                                        ${{ '%.2f'|format(booking.flight.price * booking.passenger_count) }}
+                                    </div>
                                 </div>
                             </div>
                             

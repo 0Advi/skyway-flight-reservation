@@ -45,6 +45,24 @@
                             <div class="invalid-feedback">{{ error }}</div>
                         {% endfor %}
                     </div>
+                    <div class="mb-3">
+                        <label for="{{ form.passenger_count.id }}" class="form-label text-primary">Passengers</label>
+                        <select class="form-select bg-dark text-white{{ ' is-invalid' if form.passenger_count.errors }}"
+                                id="{{ form.passenger_count.id }}" name="passenger_count">
+                            {% for n in range(1, max_party + 1) %}
+                            <option value="{{ n }}" {% if form.passenger_count.data == n %}selected{% endif %}>
+                                {{ n }} passenger{{ '' if n == 1 else 's' }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        {% for error in form.passenger_count.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                        <div class="form-text">
+                            {{ flight.available_seats }} seat{{ '' if flight.available_seats == 1 else 's' }}
+                            left on this flight. All travellers are booked under one reference.
+                        </div>
+                    </div>
                     <div class="text-end">
                         {{ form.submit(class="btn btn-accent px-5") }}
                     </div>
@@ -84,8 +102,7 @@
                     
                     <div class="flight-path">
                         <div class="flight-duration text-center text-accent fw-bold small">
-                            {{ (flight.arrival_time - flight.departure_time).total_seconds() // 3600 }} hr 
-                            {{ ((flight.arrival_time - flight.departure_time).total_seconds() % 3600) // 60 }} min
+                            {{ flight_duration(flight.departure_time, flight.arrival_time) }}
                         </div>
                     </div>
                     
@@ -102,9 +119,21 @@
                     </div>
                 </div>
                 <hr>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="text-primary">Fare per passenger</div>
+                    <div class="text-primary">${{ '%.2f'|format(flight.price) }}</div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                    <div class="text-primary">Passengers</div>
+                    <div class="text-primary" id="summaryCount">{{ form.passenger_count.data or 1 }}</div>
+                </div>
+                <hr class="my-2">
                 <div class="d-flex justify-content-between align-items-center fw-bold">
-                    <div class="text-primary">Price</div>
-                    <div class="text-accent2 h4 mb-0">${{ '%.2f'|format(flight.price) }}</div>
+                    <div class="text-primary">Total</div>
+                    <div class="text-accent2 h4 mb-0" id="summaryTotal"
+                         data-fare="{{ flight.price }}">
+                        ${{ '%.2f'|format(flight.price * (form.passenger_count.data or 1)) }}
+                    </div>
                 </div>
                 <div class="text-muted small mt-3">
                     <p>

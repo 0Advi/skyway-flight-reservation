@@ -43,14 +43,14 @@
                 <form method="post" action="{{ url_for('search') }}">
                     {{ form.hidden_tag() }}
                     <div class="row g-3">
-                        <div class="col-md-5">
+                        <div class="col-md-4">
                             <label for="{{ form.origin.id }}" class="form-label">From</label>
                             {{ form.origin(class="form-select" + (" is-invalid" if form.origin.errors else "")) }}
                             {% for error in form.origin.errors %}
                                 <div class="invalid-feedback">{{ error }}</div>
                             {% endfor %}
                         </div>
-                        <div class="col-md-5">
+                        <div class="col-md-4">
                             <label for="{{ form.destination.id }}" class="form-label">To</label>
                             {{ form.destination(class="form-select" + (" is-invalid" if form.destination.errors else "")) }}
                             {% for error in form.destination.errors %}
@@ -63,6 +63,10 @@
                             {% for error in form.departure_date.errors %}
                                 <div class="invalid-feedback">{{ error }}</div>
                             {% endfor %}
+                        </div>
+                        <div class="col-md-2">
+                            <label for="{{ form.passenger_count.id }}" class="form-label">Passengers</label>
+                            {{ form.passenger_count(class="form-select") }}
                         </div>
                         <div class="col-12 text-center mt-4">
                             {{ form.submit(class="btn btn-accent px-5") }}

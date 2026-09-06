@@ -1,6 +1,6 @@
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask import render_template, redirect, url_for, request, flash, jsonify, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -10,42 +10,73 @@ from sqlalchemy.orm import joinedload
 from app import app, db, limiter
 from models import User, Flight, Booking, Airport, Airline, utcnow
 from forms import LoginForm, RegisterForm, FlightSearchForm, BookingForm, FlightForm, SQLQueryForm, ProfileForm
-from utils import generate_booking_reference, seed_sample_data
+from utils import generate_booking_reference, seed_sample_data, calculate_flight_duration
+
+# Templates format durations through the same helper the rest of the app uses.
+app.jinja_env.globals['flight_duration'] = calculate_flight_duration
 
 # Rows per page on the admin lists. Without this the flight list rendered
 # all 3,240 rows into a single 4.3 MB response.
 PER_PAGE = 25
 
 
-def claim_seat(flight_id):
-    """Take one seat off a flight, atomically.
+def bookable_flights():
+    """Flights that can still be sold: seats left, and not already departed.
 
-    The check and the decrement happen in a single UPDATE, so two requests
-    competing for the last seat cannot both succeed. Returns True if a seat
-    was taken, False if the flight was already full.
+    Search, the API and the booking page all build on this so they cannot
+    disagree about what is available.
+    """
+    return Flight.query.filter(
+        Flight.available_seats > 0,
+        Flight.departure_time > utcnow()
+    )
+
+
+def seats_sold(flight_id):
+    """How many seats confirmed bookings hold on a flight.
+
+    A booking can cover several travellers, so this sums passenger_count
+    rather than counting rows.
+    """
+    total = db.session.query(
+        db.func.coalesce(db.func.sum(Booking.passenger_count), 0)
+    ).filter(
+        Booking.flight_id == flight_id,
+        Booking.status == 'confirmed'
+    ).scalar()
+    return int(total or 0)
+
+
+def claim_seat(flight_id, seats=1):
+    """Take `seats` seats off a flight, atomically.
+
+    The check and the decrement happen in a single UPDATE, so requests
+    competing for the last seats cannot both succeed. It is all or nothing:
+    a party of three either gets three seats or none. Returns True if the
+    seats were taken, False if too few were left.
     """
     rows = db.session.query(Flight).filter(
         Flight.id == flight_id,
-        Flight.available_seats > 0
+        Flight.available_seats >= seats
     ).update(
-        {Flight.available_seats: Flight.available_seats - 1},
+        {Flight.available_seats: Flight.available_seats - seats},
         synchronize_session=False
     )
     return rows == 1
 
 
-def release_seat(flight_id):
-    """Give one seat back to a flight, atomically.
+def release_seat(flight_id, seats=1):
+    """Give `seats` seats back to a flight, atomically.
 
     Capped at the aircraft's capacity so that a stray extra call can never
     inflate inventory past the number of seats that physically exist.
-    Returns True if a seat was returned.
+    Returns True if the seats were returned.
     """
     rows = db.session.query(Flight).filter(
         Flight.id == flight_id,
-        Flight.available_seats < Flight.capacity
+        Flight.available_seats <= Flight.capacity - seats
     ).update(
-        {Flight.available_seats: Flight.available_seats + 1},
+        {Flight.available_seats: Flight.available_seats + seats},
         synchronize_session=False
     )
     return rows == 1
@@ -334,8 +365,8 @@ def cancel_booking(booking_id):
     try:
         booking.status = 'cancelled'
 
-        # Return the seat to available inventory
-        release_seat(booking.flight_id)
+        # Return the whole party's seats to available inventory
+        release_seat(booking.flight_id, booking.passenger_count)
 
         db.session.commit()
         return jsonify({'success': True})
@@ -357,7 +388,8 @@ def search():
         session['search'] = {
             'origin_id': form.origin.data,
             'destination_id': form.destination.data,
-            'departure_date': form.departure_date.data.strftime('%Y-%m-%d')
+            'departure_date': form.departure_date.data.strftime('%Y-%m-%d'),
+            'passenger_count': int(form.passenger_count.data or 1)
         }
         return redirect(url_for('flight_results'))
     
@@ -375,7 +407,8 @@ def flight_results():
         session['search'] = {
             'origin_id': origin_id,
             'destination_id': destination_id,
-            'departure_date': departure_date_str
+            'departure_date': departure_date_str,
+            'passenger_count': request.args.get('passenger_count', 1, type=int)
         }
     # Or get search parameters from session (if coming from the search form)    
     elif 'search' not in session:
@@ -391,24 +424,95 @@ def flight_results():
         return redirect(url_for('search'))
     
     # Query flights based on search parameters
-    flights = Flight.query.filter(
+    party = int(search_params.get('passenger_count') or 1)
+    day_start = departure_date
+    day_end = departure_date + timedelta(days=1)
+
+    def route_query():
+        """Flights on this route with room for the whole party."""
+        return bookable_flights().filter(
+            Flight.origin_id == search_params['origin_id'],
+            Flight.destination_id == search_params['destination_id'],
+            Flight.available_seats >= party
+        ).options(joinedload(Flight.airline),
+                  joinedload(Flight.origin_airport),
+                  joinedload(Flight.destination_airport))
+
+    query = route_query().filter(Flight.departure_time >= day_start,
+                                 Flight.departure_time < day_end)
+
+    # --- filters, all optional and read from the query string
+    airline_id = request.args.get('airline', type=int)
+    if airline_id:
+        query = query.filter(Flight.airline_id == airline_id)
+
+    max_price = request.args.get('max_price', type=float)
+    if max_price:
+        query = query.filter(Flight.price <= max_price)
+
+    # Departure windows, so "morning" means something concrete
+    TIME_WINDOWS = {'morning': (0, 12), 'afternoon': (12, 18), 'evening': (18, 24)}
+    window = request.args.get('window')
+    if window in TIME_WINDOWS:
+        start_h, end_h = TIME_WINDOWS[window]
+        query = query.filter(
+            Flight.departure_time >= day_start + timedelta(hours=start_h),
+            Flight.departure_time < day_start + timedelta(hours=end_h))
+
+    sort = request.args.get('sort', 'price')
+    if sort == 'departure':
+        query = query.order_by(Flight.departure_time)
+    elif sort == 'duration':
+        query = query.order_by(Flight.arrival_time - Flight.departure_time)
+    else:
+        sort = 'price'
+        query = query.order_by(Flight.price)
+
+    flights = query.all()
+
+    # --- when nothing matches, look for departures on nearby dates rather
+    # than leaving the user at a dead end
+    nearby = []
+    if not flights:
+        window_start = max(day_start - timedelta(days=3), utcnow())
+        candidates = (route_query()
+                      .filter(Flight.departure_time >= window_start,
+                              Flight.departure_time < day_start + timedelta(days=4))
+                      .order_by(Flight.departure_time).all())
+        by_day = {}
+        for f in candidates:
+            key = f.departure_time.date()
+            if key == departure_date.date():
+                continue
+            entry = by_day.setdefault(key, {'date': key, 'count': 0, 'cheapest': None})
+            entry['count'] += 1
+            if entry['cheapest'] is None or f.price < entry['cheapest']:
+                entry['cheapest'] = f.price
+        nearby = sorted(by_day.values(), key=lambda e: abs((e['date'] - departure_date.date()).days))[:5]
+
+    # Airlines actually flying this route, for the filter dropdown
+    airline_ids = [r[0] for r in db.session.query(Flight.airline_id).filter(
         Flight.origin_id == search_params['origin_id'],
         Flight.destination_id == search_params['destination_id'],
-        Flight.departure_time >= departure_date,
-        Flight.departure_time < departure_date.replace(hour=23, minute=59, second=59),
-        Flight.available_seats > 0
-    ).order_by(Flight.price).all()  # Sort by price to help users compare
-    
+        Flight.departure_time >= day_start,
+        Flight.departure_time < day_end).distinct().all()]
+    airlines = Airline.query.filter(Airline.id.in_(airline_ids)).order_by(Airline.name).all() if airline_ids else []
+
     # Get airport information
-    origin = Airport.query.get(search_params['origin_id'])
-    destination = Airport.query.get(search_params['destination_id'])
-    
+    origin = db.session.get(Airport, search_params['origin_id'])
+    destination = db.session.get(Airport, search_params['destination_id'])
+
     return render_template(
-        'flight_results.html', 
-        flights=flights, 
-        origin=origin, 
-        destination=destination, 
-        departure_date=departure_date
+        'flight_results.html',
+        flights=flights,
+        origin=origin,
+        destination=destination,
+        departure_date=departure_date,
+        party=party,
+        nearby=nearby,
+        airlines=airlines,
+        active_filters={'airline': airline_id, 'max_price': max_price,
+                        'window': window, 'sort': sort}
     )
 
 @app.route('/booking/<int:flight_id>', methods=['GET', 'POST'])
@@ -421,7 +525,11 @@ def booking(flight_id):
         return redirect(url_for('login', next=url_for('booking', flight_id=flight_id)))
     
     flight = Flight.query.get_or_404(flight_id)
-    
+
+    if flight.departure_time <= utcnow():
+        flash('That flight has already departed.', 'danger')
+        return redirect(url_for('search'))
+
     if flight.available_seats <= 0:
         flash('Sorry, this flight is fully booked.', 'danger')
         return redirect(url_for('search'))
@@ -430,9 +538,14 @@ def booking(flight_id):
     if form.validate_on_submit():
         # Take the seat first. This is the point where two people competing
         # for the last seat are separated -- only one claim can succeed.
-        if not claim_seat(flight.id):
+        party = form.passenger_count.data or 1
+        if not claim_seat(flight.id, party):
             db.session.rollback()
-            flash('Sorry, the last seat on this flight was just taken.', 'danger')
+            flash(
+                f'Sorry, there are no longer {party} seats available on this flight.'
+                if party > 1 else
+                'Sorry, the last seat on this flight was just taken.',
+                'danger')
             return redirect(url_for('search'))
 
         booking_ref = generate_booking_reference()
@@ -443,6 +556,7 @@ def booking(flight_id):
             passenger_name=form.passenger_name.data,
             passenger_email=form.passenger_email.data,
             passenger_phone=form.passenger_phone.data,
+            passenger_count=party,
             status='confirmed'
         )
 
@@ -462,6 +576,11 @@ def booking(flight_id):
         flash('Your booking has been confirmed!', 'success')
         return redirect(url_for('confirmation'))
     
+    # Party size comes from the search; never offer more than are left
+    if request.method == 'GET':
+        wanted = request.args.get('passengers', 1, type=int)
+        form.passenger_count.data = max(1, min(wanted, flight.available_seats, 9))
+
     # Pre-fill form with user info if available
     if not form.passenger_name.data:
         if current_user.first_name and current_user.last_name:
@@ -475,7 +594,8 @@ def booking(flight_id):
     if not form.passenger_phone.data and current_user.phone_number:
         form.passenger_phone.data = current_user.phone_number
     
-    return render_template('booking.html', form=form, flight=flight)
+    return render_template('booking.html', form=form, flight=flight,
+                           max_party=min(flight.available_seats, 9))
 
 @app.route('/confirmation')
 @login_required
@@ -582,9 +702,27 @@ def admin_edit_flight(flight_id):
         form.available_seats.data = flight.available_seats
     
     if form.validate_on_submit():
+        # Capacity has to leave room for everyone already booked. The form
+        # cannot check this on its own -- it does not know which flight it is.
+        # Count seats sold, not bookings: one booking can cover a whole party.
+        if flight:
+            booked = seats_sold(flight.id)
+            if form.capacity.data is not None and form.capacity.data < booked:
+                form.capacity.errors.append(
+                    f'{booked} passenger{"s are" if booked != 1 else " is"} already '
+                    f'booked, so capacity cannot be below {booked}.')
+                return render_template('admin/edit_flight.html', form=form, flight=flight)
+            if (form.available_seats.data is not None
+                    and form.capacity.data is not None
+                    and form.available_seats.data + booked > form.capacity.data):
+                form.available_seats.errors.append(
+                    f'With {booked} seat{"s" if booked != 1 else ""} already sold, '
+                    f'available seats cannot exceed {form.capacity.data - booked}.')
+                return render_template('admin/edit_flight.html', form=form, flight=flight)
+
         if not flight:
             flight = Flight()
-        
+
         flight.flight_number = form.flight_number.data
         flight.airline_id = form.airline.data
         flight.origin_id = form.origin.data
@@ -620,7 +758,7 @@ def admin_delete_flight(flight_id):
     # Passenger records must outlive the flight, so a booked flight cannot be
     # removed. Without this the delete fails on a foreign key and the admin
     # sees a raw database error instead of an explanation.
-    active = Booking.query.filter_by(flight_id=flight.id, status='confirmed').count()
+    active = seats_sold(flight.id)
     if active:
         return jsonify({
             'success': False,
@@ -688,8 +826,8 @@ def admin_cancel_booking(booking_id):
     try:
         booking.status = 'cancelled'
 
-        # Return the seat to available inventory
-        release_seat(booking.flight_id)
+        # Return the whole party's seats to available inventory
+        release_seat(booking.flight_id, booking.passenger_count)
 
         db.session.commit()
         return jsonify({'success': True})
@@ -701,19 +839,36 @@ def admin_cancel_booking(booking_id):
 # API endpoints for AJAX
 @app.route('/api/flights/search', methods=['POST'])
 def api_search_flights():
-    data = request.json
-    
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False,
+                        'message': 'Expected a JSON object.'}), 400
+
+    # Validate the client's input and say which field is wrong, rather than
+    # letting a parse error surface as a 500 with a Python message in it.
+    missing = [f for f in ('origin_id', 'destination_id', 'departure_date')
+               if data.get(f) in (None, '')]
+    if missing:
+        return jsonify({'success': False,
+                        'message': f"Missing required field(s): {', '.join(missing)}."}), 400
     try:
-        origin_id = data.get('origin_id')
-        destination_id = data.get('destination_id')
-        departure_date = datetime.strptime(data.get('departure_date'), '%Y-%m-%d')
-        
-        flights = Flight.query.filter(
+        origin_id = int(data['origin_id'])
+        destination_id = int(data['destination_id'])
+    except (TypeError, ValueError):
+        return jsonify({'success': False,
+                        'message': 'origin_id and destination_id must be numbers.'}), 400
+    try:
+        departure_date = datetime.strptime(str(data['departure_date']), '%Y-%m-%d')
+    except ValueError:
+        return jsonify({'success': False,
+                        'message': 'departure_date must be in YYYY-MM-DD format.'}), 400
+
+    try:
+        flights = bookable_flights().filter(
             Flight.origin_id == origin_id,
             Flight.destination_id == destination_id,
             Flight.departure_time >= departure_date,
-            Flight.departure_time < departure_date.replace(hour=23, minute=59, second=59),
-            Flight.available_seats > 0
+            Flight.departure_time < departure_date.replace(hour=23, minute=59, second=59)
         ).order_by(Flight.price).all()  # Sort by price for better comparison
         
         return jsonify({
@@ -722,7 +877,8 @@ def api_search_flights():
         })
     except Exception as e:
         logging.error(f"Error in flight search API: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False,
+                        'message': 'Could not complete the search.'}), 500
 
 @app.route('/api/airports', methods=['GET'])
 def api_get_airports():
@@ -734,7 +890,8 @@ def api_get_airports():
         })
     except Exception as e:
         logging.error(f"Error in airports API: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False,
+                        'message': 'Could not load airports.'}), 500
 
 # Admin database schema routes
 @app.route('/admin/database_schema')

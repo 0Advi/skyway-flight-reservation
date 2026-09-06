@@ -54,8 +54,13 @@
                         
                         <div class="row mb-3">
                             <div class="col-md-6">
-                                <h6>Passenger</h6>
-                                <p>{{ booking.passenger_name }}</p>
+                                <h6>Passenger{{ '' if booking.passenger_count == 1 else 's' }}</h6>
+                                <p>
+                                    {{ booking.passenger_name }}
+                                    {%- if booking.passenger_count > 1 %}
+                                    and {{ booking.passenger_count - 1 }} other{{ '' if booking.passenger_count == 2 else 's' }}
+                                    {%- endif %}
+                                </p>
                             </div>
                             <div class="col-md-6">
                                 <h6>Status</h6>
@@ -73,23 +78,41 @@
                     </div>
                     <div class="card-body">
                         <div class="d-flex justify-content-between mb-2">
-                            <div>Base Fare</div>
-                            <div>${{ '%.2f'|format(booking.flight.price - 50) }}</div>
+                            <div>Base Fare
+                                {%- if booking.passenger_count > 1 %}
+                                <small class="text-muted">
+                                    (${{ '%.2f'|format(booking.flight.price - 50) }} &times; {{ booking.passenger_count }})
+                                </small>
+                                {%- endif %}
+                            </div>
+                            <div>${{ '%.2f'|format((booking.flight.price - 50) * booking.passenger_count) }}</div>
                         </div>
                         <div class="d-flex justify-content-between mb-2">
-                            <div>Taxes & Fees</div>
-                            <div>$50.00</div>
+                            <div>Taxes &amp; Fees
+                                {%- if booking.passenger_count > 1 %}
+                                <small class="text-muted">($50.00 &times; {{ booking.passenger_count }})</small>
+                                {%- endif %}
+                            </div>
+                            <div>${{ '%.2f'|format(50 * booking.passenger_count) }}</div>
                         </div>
                         <hr>
                         <div class="d-flex justify-content-between fw-bold">
                             <div>Total</div>
-                            <div>${{ '%.2f'|format(booking.flight.price) }}</div>
+                            <div>${{ '%.2f'|format(booking.flight.price * booking.passenger_count) }}</div>
                         </div>
                     </div>
                 </div>
                 
                 <div class="text-center">
-                    <p class="mb-4">A confirmation email has been sent to {{ booking.passenger_email }}</p>
+                    <p class="mb-2">
+                        Keep your reference <strong>{{ booking.booking_reference }}</strong> safe &mdash;
+                        it is how you find this booking again.
+                    </p>
+                    <p class="text-muted small mb-4">
+                        <i class="fas fa-info-circle me-1"></i>
+                        We don't send confirmation emails yet. Your booking is always available
+                        under <a href="{{ url_for('dashboard') }}">My Bookings</a>.
+                    </p>
                     <a href="{{ url_for('dashboard') }}" class="btn btn-primary me-2">
                         <i class="fas fa-list me-1"></i> View All Bookings
                     </a>

@@ -29,7 +29,10 @@
                             <i class="fas fa-arrow-right mx-2"></i>
                             {{ destination.city }} ({{ destination.code }})
                         </h4>
-                        <p class="text-muted mb-0">{{ departure_date.strftime('%A, %B %d, %Y') }}</p>
+                        <p class="text-muted mb-0">
+                            {{ departure_date.strftime('%A, %B %d, %Y') }}
+                            &middot; {{ party }} passenger{{ '' if party == 1 else 's' }}
+                        </p>
                     </div>
                     <a href="{{ url_for('search') }}" class="btn btn-outline-secondary">
                         <i class="fas fa-edit me-1"></i> Modify Search
@@ -42,7 +45,56 @@
 
 <div class="row">
     <div class="col-12">
+        <form method="get" class="card shadow-sm mb-3">
+          <div class="card-body py-3">
+            <div class="row g-2 align-items-end">
+              <div class="col-6 col-md-3">
+                <label for="filterAirline" class="form-label small mb-1">Airline</label>
+                <select class="form-select form-select-sm" id="filterAirline" name="airline">
+                  <option value="">Any airline</option>
+                  {% for a in airlines %}
+                  <option value="{{ a.id }}" {% if active_filters.airline == a.id %}selected{% endif %}>{{ a.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="filterWindow" class="form-label small mb-1">Departs</label>
+                <select class="form-select form-select-sm" id="filterWindow" name="window">
+                  <option value="">Any time</option>
+                  <option value="morning"   {% if active_filters.window == 'morning' %}selected{% endif %}>Morning (before 12:00)</option>
+                  <option value="afternoon" {% if active_filters.window == 'afternoon' %}selected{% endif %}>Afternoon (12:00&ndash;18:00)</option>
+                  <option value="evening"   {% if active_filters.window == 'evening' %}selected{% endif %}>Evening (after 18:00)</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="filterPrice" class="form-label small mb-1">Max price (USD)</label>
+                <input type="number" min="0" step="10" class="form-control form-control-sm"
+                       id="filterPrice" name="max_price"
+                       value="{{ active_filters.max_price or '' }}" placeholder="Any">
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="filterSort" class="form-label small mb-1">Sort by</label>
+                <select class="form-select form-select-sm" id="filterSort" name="sort">
+                  <option value="price"     {% if active_filters.sort == 'price' %}selected{% endif %}>Price</option>
+                  <option value="departure" {% if active_filters.sort == 'departure' %}selected{% endif %}>Departure time</option>
+                  <option value="duration"  {% if active_filters.sort == 'duration' %}selected{% endif %}>Duration</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply</button>
+                {% if active_filters.airline or active_filters.window or active_filters.max_price %}
+                <a href="{{ url_for('flight_results') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </form>
+
         {% if flights %}
+            <p class="text-muted small">
+              {{ flights|length }} flight{{ '' if flights|length == 1 else 's' }}
+              with room for {{ party }} passenger{{ '' if party == 1 else 's' }}
+            </p>
             {% for flight in flights %}
             <div class="card shadow-sm mb-3 {% if loop.index0 == 0 %}best-price{% endif %}">
                 <div class="card-body">
@@ -60,8 +112,7 @@
                                 <div class="flex-grow-1 px-3">
                                     <div class="d-flex flex-column align-items-center">
                                         <div class="text-muted small">
-                                            {{ (flight.arrival_time - flight.departure_time).total_seconds() // 3600 }} hr 
-                                            {{ ((flight.arrival_time - flight.departure_time).total_seconds() % 3600) // 60 }} min
+                                            {{ flight_duration(flight.departure_time, flight.arrival_time) }}
                                         </div>
                                         <div class="progress w-100" style="height: 2px;">
                                             <div class="progress-bar bg-primary" style="width: 100%"></div>
@@ -92,7 +143,7 @@
                             <small class="text-muted">{{ flight.available_seats }} seats left</small>
                         </div>
                         <div class="col-md-2 text-center">
-                            <a href="{{ url_for('booking', flight_id=flight.id) }}" class="btn btn-primary w-100">Book Now</a>
+                            <a href="{{ url_for('booking', flight_id=flight.id, passengers=party) }}" class="btn btn-primary w-100">Book Now</a>
                         </div>
                     </div>
                 </div>
@@ -111,9 +162,44 @@
         {% else %}
             <div class="alert alert-info">
                 <i class="fas fa-info-circle me-2"></i>
-                No flights found for the selected route and date. Please try different search criteria.
+                No flights from {{ origin.city }} to {{ destination.city }} on
+                {{ departure_date.strftime('%A, %B %d') }}
+                {%- if party > 1 %} with {{ party }} seats together{% endif %}
+                {%- if active_filters.airline or active_filters.window or active_filters.max_price %}
+                    matching your filters{% endif %}.
             </div>
+
+            {% if nearby %}
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-calendar-alt me-2 text-accent"></i>Try a nearby date</h5>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for option in nearby %}
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                       href="{{ url_for('flight_results', origin_id=origin.id, destination_id=destination.id,
+                                        departure_date=option.date.strftime('%Y-%m-%d'), passenger_count=party) }}">
+                        <span>
+                            <strong>{{ option.date.strftime('%A, %B %d') }}</strong>
+                            <small class="text-muted ms-2">
+                                {{ option.count }} flight{{ '' if option.count == 1 else 's' }}
+                            </small>
+                        </span>
+                        <span class="badge bg-primary rounded-pill">
+                            from {{ format_price(option.cheapest, 'INR') }}
+                        </span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
             <div class="text-center mt-3">
+                {% if active_filters.airline or active_filters.window or active_filters.max_price %}
+                <a href="{{ url_for('flight_results') }}" class="btn btn-outline-primary me-2">
+                    <i class="fas fa-times me-1"></i> Clear filters
+                </a>
+                {% endif %}
                 <a href="{{ url_for('search') }}" class="btn btn-primary">
                     <i class="fas fa-search me-1"></i> New Search
                 </a>

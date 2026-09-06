@@ -58,8 +58,15 @@ def seed_sample_data():
         db.session.add_all(airlines)
         db.session.commit()
         
-        # Create flights
+        # Create flights. Flight numbers are handed out from a per-airline
+        # counter rather than picked at random, so the uniqueness constraint
+        # on (airline, number, departure) cannot be tripped by a collision.
         flights = []
+        next_number = {a.id: 100 for a in airlines}
+
+        def flight_number_for(airline):
+            next_number[airline.id] += 1
+            return airline.name[:2].upper() + str(next_number[airline.id])
         
         # Current date for reference
         today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -89,7 +96,7 @@ def seed_sample_data():
                     flight_duration = timedelta(hours=2 + random.randint(1, 8), minutes=random.randint(0, 59))
                     arr_time = dep_time + flight_duration
                     
-                    flight_num = airline.name[:2].upper() + str(random.randint(100, 999))
+                    flight_num = flight_number_for(airline)
                     capacity = random.choice([120, 150, 180, 200, 220, 250])
                     available = capacity - random.randint(0, capacity // 2)
                     price = round(200 + (flight_duration.total_seconds() / 3600) * 50 + random.uniform(0, 100), 2)
@@ -111,7 +118,7 @@ def seed_sample_data():
                     dep_time = flight_date.replace(hour=16+random.randint(0, 6), minute=random.choice([0, 15, 30, 45]))
                     arr_time = dep_time + flight_duration
                     
-                    flight_num = airline.name[:2].upper() + str(random.randint(100, 999))
+                    flight_num = flight_number_for(airline)
                     capacity = random.choice([120, 150, 180, 200, 220, 250])
                     available = capacity - random.randint(0, capacity // 2)
                     price = round(200 + (flight_duration.total_seconds() / 3600) * 50 + random.uniform(0, 100), 2)

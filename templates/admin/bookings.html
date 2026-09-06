@@ -29,7 +29,10 @@
                             <tr data-id="{{ booking.id }}">
                                 <td>{{ booking.booking_reference }}</td>
                                 <td>
-                                    {{ booking.passenger_name }}<br>
+                                    {{ booking.passenger_name }}
+                                    {%- if booking.passenger_count > 1 %}
+                                    <span class="badge bg-secondary">{{ booking.passenger_count }} pax</span>
+                                    {%- endif %}<br>
                                     <small class="text-muted">{{ booking.passenger_email }}</small>
                                 </td>
                                 <td>{{ booking.flight.flight_number }}</td>

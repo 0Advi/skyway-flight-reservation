@@ -303,13 +303,15 @@ body {
     transform: rotate(45deg);
     transform-origin: center;
     z-index: 2;
-    animation: pulse 2s infinite;
+    animation: ribbon-pulse 2s infinite;
 }
 
-@keyframes pulse {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.05); }
-    100% { transform: scale(1); }
+/* The keyframes must carry the rotation too -- a bare scale() here would
+   replace the transform above and un-rotate the ribbon. */
+@keyframes ribbon-pulse {
+    0% { transform: rotate(45deg) scale(1); }
+    50% { transform: rotate(45deg) scale(1.05); }
+    100% { transform: rotate(45deg) scale(1); }
 }
 
 .fa-3x {
@@ -482,5 +484,22 @@ body {
     }
     h2, .h2 {
         font-size: 1.5rem;
+    }
+}
+
+/* An infinitely animating element is uncomfortable for some readers, and the
+   OS-level preference is the right signal to stop. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .best-price::before {
+        transform: rotate(45deg) !important;
     }
 }

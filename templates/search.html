@@ -34,6 +34,10 @@
                                 <div class="invalid-feedback">{{ error }}</div>
                             {% endfor %}
                         </div>
+                        <div class="col-md-2">
+                            <label for="{{ form.passenger_count.id }}" class="form-label text-primary">Passengers</label>
+                            {{ form.passenger_count(class="form-select bg-dark text-white") }}
+                        </div>
                         <div class="col-12 text-center mt-4">
                             {{ form.submit(class="btn btn-accent px-5") }}
                         </div>

@@ -88,6 +88,7 @@ def seed_comprehensive_data():
         # Create 200 flights over next 30 days
         flights = []
         base_date = utcnow()
+        next_number = {a.id: 1000 for a in airlines}
         
         for day in range(30):
             current_date = base_date + timedelta(days=day)
@@ -115,8 +116,9 @@ def seed_comprehensive_data():
                 base_price = 100 + (duration.total_seconds() / 3600) * 50
                 price = round(base_price * random.uniform(0.8, 1.2), 2)
                 
+                next_number[airline.id] += 1
                 flight = Flight(
-                    flight_number=airline.name[:2].upper() + str(random.randint(1000, 9999)),
+                    flight_number=airline.name[:2].upper() + str(next_number[airline.id]),
                     airline_id=airline.id,
                     origin_id=origin.id,
                     destination_id=destination.id,
@@ -138,10 +140,12 @@ def seed_comprehensive_data():
             flight = random.choice(flights)
             
             if flight.available_seats > 0:
+                party = random.randint(1, min(3, flight.available_seats))
                 booking = Booking(
                     booking_reference=generate_booking_reference(),
                     user_id=user.id,
                     flight_id=flight.id,
+                    passenger_count=party,
                     passenger_name=f"{user.first_name} {user.last_name}",
                     passenger_email=user.email,
                     passenger_phone=user.phone_number,
@@ -149,7 +153,7 @@ def seed_comprehensive_data():
                     booking_date=utcnow() - timedelta(days=random.randint(0, 30))
                 )
                 bookings.append(booking)
-                flight.available_seats -= 1
+                flight.available_seats -= party
         
         db.session.add_all(bookings)
         db.session.commit()

@@ -52,21 +52,41 @@ class RegisterForm(FlaskForm):
     def validate_password(self, password):
         validate_password_strength(password.data)
 
+MAX_PARTY_SIZE = 9
+
+
 class FlightSearchForm(FlaskForm):
     origin = SelectField('Origin', validators=[DataRequired()])
     destination = SelectField('Destination', validators=[DataRequired()])
     departure_date = DateField('Departure Date', validators=[DataRequired()], format='%Y-%m-%d')
+    passenger_count = SelectField(
+        'Passengers',
+        choices=[(str(n), f"{n} passenger" if n == 1 else f"{n} passengers")
+                 for n in range(1, MAX_PARTY_SIZE + 1)],
+        default='1')
     submit = SubmitField('Search Flights')
-    
+
     def validate_departure_date(self, departure_date):
         if departure_date.data < utcnow().date():
             raise ValidationError('Departure date cannot be in the past.')
 
+    def validate_destination(self, destination):
+        if self.origin.data == destination.data:
+            raise ValidationError('Origin and destination cannot be the same.')
+
 class BookingForm(FlaskForm):
-    passenger_name = StringField('Full Name', validators=[DataRequired(), Length(max=100)])
+    passenger_name = StringField('Lead Passenger', validators=[DataRequired(), Length(max=100)])
     passenger_email = StringField('Email', validators=[DataRequired(), Email()])
     passenger_phone = StringField('Phone Number', validators=[DataRequired(), Length(min=10, max=20)])
+    passenger_count = IntegerField('Passengers', default=1)
     submit = SubmitField('Confirm Booking')
+
+    def validate_passenger_count(self, passenger_count):
+        if passenger_count.data is None:
+            raise ValidationError('Choose how many passengers are travelling.')
+        if not 1 <= passenger_count.data <= MAX_PARTY_SIZE:
+            raise ValidationError(
+                f'A single booking can cover between 1 and {MAX_PARTY_SIZE} passengers.')
 
 class FlightForm(FlaskForm):
     flight_number = StringField('Flight Number', validators=[DataRequired(), Length(max=10)])

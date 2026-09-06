@@ -61,3 +61,20 @@ document.addEventListener('DOMContentLoaded', function() {
         return re.test(String(phone));
     }
 });
+
+// Keep the fare summary in step with the passenger selector.
+document.addEventListener('DOMContentLoaded', function () {
+    const select = document.getElementById('passenger_count');
+    const total = document.getElementById('summaryTotal');
+    const count = document.getElementById('summaryCount');
+    if (!select || !total) return;
+
+    const fare = parseFloat(total.dataset.fare);
+    select.addEventListener('change', function () {
+        const n = parseInt(select.value, 10) || 1;
+        if (count) count.textContent = n;
+        total.textContent = '$' + (fare * n).toLocaleString('en-US', {
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+        });
+    });
+});

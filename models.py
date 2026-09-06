@@ -60,6 +60,12 @@ class Airport(db.Model):
     arrivals = db.relationship('Flight', foreign_keys='Flight.destination_id', backref='destination_airport', lazy=True)
 
 class Flight(db.Model):
+    # An airline cannot run the same flight number twice at the same moment.
+    __table_args__ = (
+        db.UniqueConstraint('airline_id', 'flight_number', 'departure_time',
+                            name='uq_flight_airline_number_departure'),
+    )
+
     id = db.Column(db.Integer, primary_key=True)
     flight_number = db.Column(db.String(10), nullable=False)
     airline_id = db.Column(db.Integer, db.ForeignKey('airline.id'), nullable=False)
@@ -95,11 +101,16 @@ class Flight(db.Model):
         }
 
 class Booking(db.Model):
+    """A reservation for one or more travellers on a single flight."""
+
     id = db.Column(db.Integer, primary_key=True)
     booking_reference = db.Column(db.String(8), unique=True, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     flight_id = db.Column(db.Integer, db.ForeignKey('flight.id'), nullable=False)
     booking_date = db.Column(db.DateTime, default=utcnow)
+    # A booking covers one or more travellers on the same flight, and holds
+    # that many seats. Existing rows predate this column and are single-seat.
+    passenger_count = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     seat_number = db.Column(db.String(4))
     passenger_name = db.Column(db.String(100), nullable=False)
     passenger_email = db.Column(db.String(120), nullable=False)
