@@ -82,6 +82,7 @@ the app.
 ├── forms.py            # Form definitions and validation
 ├── utils.py            # Helpers + the sample data loaded on first run
 ├── currency.py         # Exchange rates and price formatting (single source)
+├── templates/_pagination.html  # Shared page control for the admin lists
 ├── migrations/         # Database schema history (Flask-Migrate)
 ├── seed_data.py        # Optional: load a larger demo dataset (see below)
 ├── reset_admin.py      # Optional: reset the admin password
@@ -105,9 +106,16 @@ the app.
 
 **For users**
 - Register, log in, and manage a profile (details and password)
-- Search flights by origin, destination, and date
+- Search flights by origin, destination, date, and party size (up to 9)
+- Filter results by airline, departure window and maximum price; sort by
+  price, departure time or duration
+- See nearby dates with availability when a search returns nothing
+- Book a whole party under one reference, and view or cancel bookings
 - Browse curated destination categories — beaches, mountains, heritage, wildlife
-- Book a flight, get a booking reference, and view or cancel bookings
+
+Prices are shown in six currencies from a single rate table in `currency.py`;
+change the rates there and the API, the pages and the currency selector all
+follow.
 
 **For admins**
 - Dashboard with flight, booking, and user counts
